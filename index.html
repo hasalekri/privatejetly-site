@@ -6,7 +6,7 @@ h1,h2,h3,p{margin:0 0 16px}.wrap{max-width:1180px;margin:auto;padding:0 6%}
 .ar{direction:rtl;font-family:"IBM Plex Sans Arabic","Geeza Pro",system-ui,sans-serif}
 header{position:sticky;top:0;z-index:5;background:rgba(7,13,30,.85);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.06)}
 nav{max-width:1180px;margin:auto;padding:16px 6%;display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{font-size:22px;font-weight:800;letter-spacing:-1px;text-decoration:none}.brand i{color:#e3c27a;font-style:normal}
-.links{display:flex;gap:22px;font-size:14px;align-items:center}.links a{text-decoration:none;color:#c9d1e6}.links .navbuy{background:#e3c27a;color:#0b1430;font-weight:800;padding:8px 16px;border-radius:999px}
+.links{display:flex;gap:22px;font-size:14px;align-items:center}.links a{text-decoration:none;color:#c9d1e6}.links .navbuy{white-space:nowrap;background:#e3c27a;color:#0b1430;font-weight:800;padding:8px 16px;border-radius:999px}
 .views{display:inline-flex;align-items:center;gap:10px;background:linear-gradient(135deg,#f6dc98,#e3c27a 55%,#c9a052);color:#0b1430;font-weight:800;font-size:14px;letter-spacing:.4px;padding:9px 18px 9px 10px;border-radius:999px;box-shadow:0 0 30px rgba(227,194,122,.45)}
 .views b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#e8413c;color:#fff;font-size:11px;flex:none}
 .hero{background:radial-gradient(70% 80% at 75% 30%,#1d3466 0%,#0b1430 50%,#070d1e 100%);padding:70px 0 90px;overflow:hidden}
@@ -39,12 +39,15 @@ section{padding:90px 0}h2{font-size:clamp(32px,4.6vw,50px);line-height:1.08;lett
 .about{border-top:1px solid rgba(255,255,255,.07)}.about .wrap{display:grid;grid-template-columns:1fr 1fr;gap:50px}
 .about p{color:#aeb8d0}.social{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}.social a{border:1px solid #3a4666;padding:11px 18px;text-decoration:none;font-weight:650;font-size:14px;border-radius:6px}.social a:hover{background:#e3c27a;color:#0b1430}
 footer{border-top:1px solid rgba(255,255,255,.07);color:#7f8aa6;padding:30px 0;font-size:13px}footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;background:#fff;color:#000;padding:12px;z-index:9}
-@media(max-width:860px){.hero .wrap,.cred .wrap,.about .wrap{grid-template-columns:1fr}.book{order:-1}.book img{width:min(280px,72%);transform:none}.proof .wrap{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.links a:not(.navbuy){display:none}section{padding:64px 0}.hero{padding:36px 0 60px}.hero .lead{font-size:18px}.hero .wrap{gap:30px}.views{font-size:12px}.pages img{width:46%}.pages img:nth-child(3){display:none}}
+.skip{position:absolute;top:-60px;left:12px}.skip:focus{top:12px;background:#fff;color:#000;padding:12px;z-index:9}
+.lang{background:transparent;border:1px solid #3a4666;color:#e9ecf4;border-radius:999px;padding:7px 14px;font:600 14px "IBM Plex Sans Arabic",system-ui,sans-serif;cursor:pointer}.lang:hover{border-color:#e3c27a;color:#e3c27a}
+.lang-ar{display:none}html.ar .lang-ar{display:block}html.ar .lang-en{display:none}html.ar .links a:not(.navbuy){display:none}.t-ar{display:none}html.ar .t-ar{display:inline}html.ar .t-en{display:none}
+.lang-ar{font-family:"IBM Plex Sans Arabic","Geeza Pro","Segoe UI",system-ui,sans-serif}.lang-ar h1.arh{font-family:"IBM Plex Sans Arabic","Geeza Pro",system-ui,sans-serif;font-weight:700;font-size:clamp(52px,7.5vw,92px);line-height:1.15}.lang-ar h2{letter-spacing:0;line-height:1.35}.lang-ar .eyebrow{letter-spacing:0;font-size:14px}.lang-ar .views{padding:9px 10px 9px 18px;letter-spacing:0;font-size:15px}.lang-ar .ticks li b{margin:0 0 0 10px}.lang-ar .book img{transform:perspective(1600px) rotateY(16deg) rotateX(3deg)}.lang-ar .q h3{font-size:20px;line-height:1.5}
+@media(max-width:860px){.hero .wrap,.cred .wrap,.about .wrap{grid-template-columns:1fr}.book{order:-1}.book img{width:min(280px,72%);transform:none}.proof .wrap{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.links a:not(.navbuy){display:none}.lang-ar .book img{transform:none}section{padding:64px 0}.hero{padding:36px 0 60px}.hero .lead{font-size:18px}.hero .wrap{gap:30px}.views{font-size:12px}.pages img{width:46%}.pages img:nth-child(3){display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style></head><body><a class="skip" href="#main">Skip to content</a>
-<header><nav aria-label="Main navigation"><a class="brand" href="/">Jet<i>Majlis</i></a><div class="links"><a href="#inside">Inside</a><a href="#why">Why trust it</a><a href="#faq">FAQ</a><a href="#about">About</a><a class="navbuy" href="/ebook/buy" rel="nofollow">Get the ebook</a></div></nav></header>
-<main id="main">
+<header><nav aria-label="Main navigation"><a class="brand" href="/">Jet<i>Majlis</i></a><div class="links"><a href="#inside">Inside</a><a href="#why">Why trust it</a><a href="#faq">FAQ</a><a href="#about">About</a><button class="lang" type="button" id="langbtn" aria-label="Switch language">العربية</button><a class="navbuy" href="/ebook/buy" rel="nofollow"><span class="t-en">Get the ebook</span><span class="t-ar">اشترِ الكتاب</span></a></div></nav></header>
+<main id="main" class="lang-en" lang="en">
 <div class="hero"><div class="wrap"><div>
 <span class="views"><b>▶</b>THE RESEARCH BEHIND REELS WITH MILLIONS OF VIEWS</span>
 <h1>Flight Secrets</h1><p class="tar ar">أسرار الطيران</p>
@@ -112,5 +115,67 @@ footer{border-top:1px solid rgba(255,255,255,.07);color:#7f8aa6;padding:30px 0;f
 <div class="social"><a href="https://www.instagram.com/jetmajlis/">Instagram ↗</a><a href="mailto:jetmajlis@gmail.com">Email us ↗</a></div>
 </div></div></section>
 </main>
-<footer><div class="wrap"><span>© 2026 JetMajlis · The Gulf's aviation majlis</span><span>Independent. Not affiliated with any airline or manufacturer. Editorial content, not operational flight guidance.</span></div></footer>
-</body></html>
+<main class="lang-ar" lang="ar" dir="rtl">
+<div class="hero"><div class="wrap"><div>
+<span class="views"><b>▶</b>الأسرار اللي ورا مقاطع شافها الملايين</span>
+<h1 class="arh">أسرار الطيران</h1><p class="tar" style="font-family:'Cormorant Garamond',Georgia,serif;direction:ltr;text-align:right">Flight Secrets</p>
+<p class="lead">25 تفصيل خفي في الطيران ما ينتبه له أغلب المسافرين، مشروحة ببساطة. ومنها أسرار ما نزلت في أي فيديو لنا لين الحين.</p>
+<div class="chips"><span>عربي + إنجليزي</span><span>66 صفحة</span><span>كل معلومة بمصدر</span><span>تحميل فوري</span></div>
+<a class="cta" href="/ebook/buy" rel="nofollow">احصل على الكتاب · ‎$9.75</a><span class="sub">دفعة وحدة · دفع آمن عن طريق Polar · تحميل فوري</span>
+</div><div class="book"><img src="/assets/campaign/ebook-cover.webp" alt="غلاف كتاب أسرار الطيران" width="760" height="1078"></div></div></div>
+<div class="proof"><div class="wrap">
+<div class="hot"><strong>الملايين</strong><span>من المشاهدات على فيديوهات جت مجلس</span></div>
+<div><strong>3</strong><span>منصات: إنستغرام، تيك توك، يوتيوب</span></div>
+<div><strong>25</strong><span>سر طيران، كل سر في صفحة</span></div>
+<div><strong>عربي + EN</strong><span>نسخة عربية ونسخة إنجليزية كاملة</span></div>
+</div></div>
+<section id="inside-ar"><div class="wrap">
+<p class="eyebrow">داخل الكتاب</p><h2>الأسئلة اللي يفكر فيها كل مسافر.</h2>
+<p class="intro">كل فيديو من جت مجلس يبدأ ببحث عن كيف يشتغل الطيران فعلاً. وهذي 25 من أفضل الأسرار، كل سؤال جوابه في صفحة وحدة واضحة.</p>
+<div class="grid">
+<div class="q"><i>01</i><h3>ليش يطفّون الأضواء وقت الإقلاع والهبوط؟</h3></div>
+<div class="q"><i>10</i><h3>وش هالثقب الصغير اللي في الشباك؟</h3></div>
+<div class="q"><i>07</i><h3>صدق الطيارين ياكلون أكل مختلف؟</h3></div>
+<div class="q"><i>16</i><h3>ليش الطيارات الخاصة تطير أعلى من طيارات الركاب؟</h3></div>
+<div class="q"><i>04</i><h3>ليش أكل الطيارة طعمه باهت؟</h3></div>
+<div class="q"><i>24</i><h3>ليش شركات الخليج تطير لكل مكان تقريباً؟</h3></div>
+</div><p class="more">…و19 سر ثاني داخل الكتاب.</p>
+<div class="pages"><img src="/assets/campaign/ebook-ar9.webp" alt="صفحة عربية من الكتاب" loading="lazy" width="520" height="738"><img src="/assets/campaign/ebook-p16.webp" alt="صفحة من الكتاب" loading="lazy" width="520" height="738"><img src="/assets/campaign/ebook-p1.webp" alt="صفحة إنجليزية من الكتاب" loading="lazy" width="520" height="738"></div>
+</div></section>
+<section class="cred"><div class="wrap"><div>
+<p class="eyebrow">ليش تثق فيه</p><h2>من نفس الفريق اللي ورا الفيديوهات اللي شفتها.</h2>
+<p class="intro">فيديوهات جت مجلس انشافت ملايين المرات على إنستغرام وتيك توك ويوتيوب. وهالكتاب هو البحث اللي تنبني عليه هالفيديوهات، بنفس الأسلوب البسيط والمتأكد منه.</p>
+<a class="outline" href="https://www.instagram.com/jetmajlis/">شوف الفيديوهات على إنستغرام ↗</a>
+</div><ul class="ticks">
+<li class="hot"><b>▶</b>محتوى أثبت نفسه بملايين المشاهدات</li>
+<li><b>✓</b>كل معلومة متأكدين منها، والمصادر في آخر الكتاب</li>
+<li><b>✓</b>كلام بسيط بدون مصطلحات معقدة</li>
+<li><b>✓</b>نسخة عربية كاملة + نسخة إنجليزية كاملة</li>
+<li><b>✓</b>مستقل: ما ترعاه أي شركة طيران</li>
+</ul></div></section>
+<section><div class="wrap"><div class="buybox">
+<span class="views"><b>▶</b>ورا مقاطع شافها الملايين</span>
+<h2 style="margin-top:22px">أسرار الطيران</h2><p class="gold" style="font-size:22px;font-family:'Cormorant Garamond',Georgia,serif">Flight Secrets</p>
+<p class="price" dir="ltr">$9.75 <small>مرة وحدة</small></p>
+<a class="cta" href="/ebook/buy" rel="nofollow">احصل على الكتاب</a><span class="sub">تحميل PDF فوري · دفع آمن عن طريق Polar · ما نشوف بيانات بطاقتك</span>
+</div></div></section>
+<section class="faq"><div class="wrap" style="max-width:820px">
+<p class="eyebrow">أسئلة شائعة</p><h2>معلومات تهمك</h2>
+<details><summary>وش صيغة الكتاب؟</summary><p>ملف PDF من 66 صفحة يشتغل على أي جوال أو آيباد أو كمبيوتر. النسخة الإنجليزية أول، وبعدها النسخة العربية كاملة في نفس الملف.</p></details>
+<details><summary>كيف أستلمه بعد الدفع؟</summary><p>رابط التحميل يوصلك على الإيميل مباشرة بعد الدفع، وتلقاه بعد في حسابك على Polar.</p></details>
+<details><summary>هل هو نفس الفيديوهات؟</summary><p>أكثر منها. يشرح 25 موضوع بتفصيل أكثر، ومنها أسرار ما نزلت في أي فيديو لجت مجلس لين الحين.</p></details>
+<details><summary>لمين الكتاب؟</summary><p>لأي أحد يسافر وتساءل مرة ليش الأشياء في الطيارة تصير بهالطريقة. ما تحتاج أي خلفية في الطيران.</p></details>
+<details><summary>عندي مشكلة في طلبي</summary><p>راسلنا على <a href="mailto:jetmajlis@gmail.com" class="gold">jetmajlis@gmail.com</a> مع الإيصال ونساعدك.</p></details>
+</div></section>
+<section class="about"><div class="wrap"><div>
+<p class="eyebrow">عن جت مجلس</p><h2>مجلس الطيران الخليجي.</h2>
+<p>المجلس مكان نقعد فيه ونسولف ونتناقش، وجت مجلس يسوي نفس الشي للطيران: مشروع إعلامي مستقل من البحرين يشرح الطيران الخليجي والتجاري وطيران الأعمال، سؤال بسيط في كل مرة.</p>
+<p>فيديوهاتنا تستخدم رسومات توضيحية وإنتاج بمساعدة الذكاء الاصطناعي، ونرحب بأي تصحيح أو معلومة من العاملين في الطيران.</p>
+</div><div>
+<p class="eyebrow">تعاون معنا</p><h2 style="font-size:32px">تعاون وأفكار قصص</h2>
+<p>تعاون في فيديوهات توضيحية، أو لقاءات مع ناس في الطيران الخليجي، أو أفكار وتصحيحات: يسعدنا نسمع منك.</p>
+<div class="social"><a href="https://www.instagram.com/jetmajlis/">إنستغرام ↗</a><a href="mailto:jetmajlis@gmail.com">راسلنا ↗</a></div>
+</div></div></section>
+</main>
+<footer><div class="wrap"><span>© 2026 JetMajlis · The Gulf's aviation majlis</span><span class="t-en">Independent. Not affiliated with any airline or manufacturer. Editorial content, not operational flight guidance.</span><span class="t-ar" dir="rtl">مستقل وما له ارتباط بأي شركة طيران أو مصنّع. محتوى تثقيفي وليس إرشادات طيران تشغيلية.</span></div></footer>
+<script>(function(){var d=document.documentElement,b=document.getElementById('langbtn');function set(l){d.classList.toggle('ar',l==='ar');d.lang=l;b.textContent=l==='ar'?'English':'العربية';document.title=l==='ar'?'أسرار الطيران — كتاب جت مجلس':'Flight Secrets — the JetMajlis ebook · أسرار الطيران';try{localStorage.setItem('jm-lang',l)}catch(e){}}var s=null;try{s=localStorage.getItem('jm-lang')}catch(e){}var q=new URLSearchParams(location.search).get('lang');var l=q||s||((navigator.language||'').toLowerCase().indexOf('ar')===0?'ar':'en');set(l);b.addEventListener('click',function(){set(d.classList.contains('ar')?'en':'ar')})})();</script></body></html>
