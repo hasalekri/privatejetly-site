@@ -1,10 +1,5 @@
-// GET /ebook/thanks?session_id=... -> confirms payment and shows the download button.
-import { paidSession, page, MAX_AGE_DAYS } from '../../ebook-lib/shared.js';
-
-export async function onRequestGet({ request, env }) {
-  const id = new URL(request.url).searchParams.get('session_id');
-  const session = await paidSession(env, id);
-  if (!session) return page('Purchase not found', '<h1>We couldn\'t find that purchase</h1><p>If you just paid, wait a few seconds and refresh. Still stuck? Email <a href="mailto:jetmajlis@gmail.com" style="color:#e3bd70">jetmajlis@gmail.com</a> with your receipt.</p>', 404);
-  const link = '/ebook/download?session_id=' + encodeURIComponent(id);
-  return page('Thank you', `<h1>Thank you! ✈️</h1><p class="ar">شكراً لك! كتابك جاهز.</p><p>Your copy of <b>Flight Secrets</b> is ready.</p><a class="button" href="${link}">Download the PDF</a><p><small>Bookmark this page: your download link works for ${MAX_AGE_DAYS} days. Your Stripe receipt was sent to your email.</small></p>`);
+// GET /ebook/thanks -> shown after a successful Polar checkout.
+export function onRequestGet() {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Thank you · JetMajlis</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1523;color:#fff;font:16px/1.6 system-ui,sans-serif;padding:24px}main{max-width:520px;text-align:center}h1{font-size:34px;margin:0 0 12px}p{color:#c4cfda}.ar{direction:rtl;color:#e3bd70;font-size:18px}a.b{display:inline-block;background:#e3bd70;color:#101c2a;padding:14px 26px;font-weight:750;text-decoration:none;border-radius:3px;margin-top:16px}small{color:#8fa0b3}</style></head><body><main><h1>Thank you! ✈️</h1><p class="ar">شكراً لك! رابط تحميل كتاب «أسرار الطيران» وصلك على إيميلك.</p><p>Your download link for <b>Flight Secrets</b> is in your email, and in your Polar customer portal.</p><a class="b" href="/">Back to JetMajlis</a><p><small>Didn't get it? Check spam, or email jetmajlis@gmail.com with your receipt.</small></p></main></body></html>`;
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
