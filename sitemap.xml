@@ -71,16 +71,6 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://jetmajlis.com/ar/markets/" />
 </url>
 <url>
-<loc>https://jetmajlis.com/insights/</loc>
-<xhtml:link rel="alternate" hreflang="en" href="https://jetmajlis.com/insights/" />
-<xhtml:link rel="alternate" hreflang="ar" href="https://jetmajlis.com/ar/insights/" />
-</url>
-<url>
-<loc>https://jetmajlis.com/ar/insights/</loc>
-<xhtml:link rel="alternate" hreflang="en" href="https://jetmajlis.com/insights/" />
-<xhtml:link rel="alternate" hreflang="ar" href="https://jetmajlis.com/ar/insights/" />
-</url>
-<url>
 <loc>https://jetmajlis.com/careers/</loc>
 <xhtml:link rel="alternate" hreflang="en" href="https://jetmajlis.com/careers/" />
 <xhtml:link rel="alternate" hreflang="ar" href="https://jetmajlis.com/ar/careers/" />
@@ -109,26 +99,6 @@
 <loc>https://jetmajlis.com/ar/about/</loc>
 <xhtml:link rel="alternate" hreflang="en" href="https://jetmajlis.com/about/" />
 <xhtml:link rel="alternate" hreflang="ar" href="https://jetmajlis.com/ar/about/" />
-</url>
-<url>
-<loc>https://jetmajlis.com/contact/</loc>
-<xhtml:link rel="alternate" hreflang="en" href="https://jetmajlis.com/contact/" />
-<xhtml:link rel="alternate" hreflang="ar" href="https://jetmajlis.com/ar/contact/" />
-</url>
-<url>
-<loc>https://jetmajlis.com/ar/contact/</loc>
-<xhtml:link rel="alternate" hreflang="en" href="https://jetmajlis.com/contact/" />
-<xhtml:link rel="alternate" hreflang="ar" href="https://jetmajlis.com/ar/contact/" />
-</url>
-<url>
-<loc>https://jetmajlis.com/submit-listing/</loc>
-<xhtml:link rel="alternate" hreflang="en" href="https://jetmajlis.com/submit-listing/" />
-<xhtml:link rel="alternate" hreflang="ar" href="https://jetmajlis.com/ar/submit-listing/" />
-</url>
-<url>
-<loc>https://jetmajlis.com/ar/submit-listing/</loc>
-<xhtml:link rel="alternate" hreflang="en" href="https://jetmajlis.com/submit-listing/" />
-<xhtml:link rel="alternate" hreflang="ar" href="https://jetmajlis.com/ar/submit-listing/" />
 </url>
 <url>
 <loc>https://jetmajlis.com/methodology/</loc>
