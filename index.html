@@ -62,7 +62,11 @@ footer{margin-top:80px;border-top:1px solid #161b26;padding:28px 0 44px;color:#7
 @media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:44px;gap:34px}.reels{grid-template-columns:repeat(3,1fr)}.cards,.steps{grid-template-columns:1fr 1fr}.duo{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats div:nth-child(2){border-inline-end:0}.stats div:nth-child(-n+2){border-bottom:1px solid #1c2230}.studio{padding:26px 20px}}
 @media(max-width:560px){.links .hide-s{display:none}.reels{grid-template-columns:1fr 1fr}.cards,.steps{grid-template-columns:1fr}.ebook{grid-template-columns:96px 1fr}.panel{padding:24px}.stats b{font-size:25px}}
 @media(prefers-reduced-motion:reduce){.reel{transition:none}}
-.mailbox{display:flex;flex-direction:column;align-items:center;gap:10px}.mail{font-size:20px;font-weight:800;color:#d9c08a;text-decoration:none;letter-spacing:.01em}.mail:hover{text-decoration:underline}@media(max-width:560px){.mailbox{width:100%}.mailbox .btn{width:100%;justify-content:center}.mail{font-size:19px}}</style></head>
+.mailbox{display:flex;flex-direction:column;align-items:center;gap:10px}.mail{font-size:20px;font-weight:800;color:#d9c08a;text-decoration:none;letter-spacing:.01em}.mail:hover{text-decoration:underline}@media(max-width:560px){.mailbox{width:100%}.mailbox .btn{width:100%;justify-content:center}.mail{font-size:19px}}.vids{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.vid{background:#0e131d;border:1px solid #1c2230;border-radius:20px;overflow:hidden}
+.vid video{width:100%;aspect-ratio:9/16;object-fit:cover;background:#000}.vid .meta{padding:16px 18px 18px}.vid .meta b{font-size:24px;color:#d9c08a;display:block;line-height:1.15}
+.vid .meta span{display:block;color:#e9ecf4;font-weight:600;margin-top:4px}.vid .meta small{display:block;color:#8f98ab;margin-top:6px;font-size:13.5px}
+.vid .meta .tag2{display:inline-block;width:auto;font-size:11px;font-weight:800;letter-spacing:.12em;color:#0a0d13;background:#d9c08a;border-radius:99px;padding:3px 9px;margin-bottom:8px}
+@media(max-width:900px){.vids{grid-template-columns:1fr 1fr}}@media(max-width:560px){.vids{grid-template-columns:1fr}}</style></head>
 <body>
 <header><nav aria-label="Main navigation"><a class="brand" href="/">Jet<i>Majlis</i></a>
 <div class="links"><a class="hide-s" href="#watch"><span class="t-en">Watch</span><span class="t-ar">شاهد</span></a><a class="hide-s" href="/work/"><span class="t-en">Work</span><span class="t-ar">أعمالنا</span></a><a class="hide-s" href="#studio"><span class="t-en">Studio</span><span class="t-ar">الستوديو</span></a><a class="hide-s" href="#ebook"><span class="t-en">Ebook</span><span class="t-ar">الكتاب</span></a><button class="lang" type="button" id="langbtn" aria-label="Switch language">العربية</button><a class="btn gold-b sm" href="#studio"><span class="t-en">Work with us</span><span class="t-ar">اشتغل معنا</span></a></div></nav></header>
@@ -73,10 +77,10 @@ footer{margin-top:80px;border-top:1px solid #161b26;padding:28px 0 44px;color:#7
     <div class="eyebrow"><span class="t-en">Gulf aviation media</span><span class="t-ar">إعلام طيران خليجي</span></div>
     <h1><span class="t-en">Gulf aviation,<br><span class="gold">explained.</span></span><span class="t-ar">طيران الخليج،<br><span class="gold">بوضوح.</span></span></h1>
     <p class="lead"><span class="t-en">Short videos with maps and clear graphics that explain what's happening in Gulf skies, in Gulf Arabic and English. And the same format, made for aviation companies.</span><span class="t-ar">فيديوهات قصيرة بخرائط ورسوم واضحة تشرح اللي يصير في أجواء الخليج، بالخليجي والإنجليزي. ونفس الأسلوب نسويه لشركات الطيران.</span></p>
-    <div class="row"><a class="btn gold-b" href="#watch"><span class="t-en">Watch the explainers</span><span class="t-ar">شاهد الفيديوهات</span></a><a class="btn line" href="/work/"><span class="t-en">See our work →</span><span class="t-ar">← شوف أعمالنا</span></a></div>
+    <div class="row"><a class="btn gold-b" href="#samples"><span class="t-en">See new samples</span><span class="t-ar">شوف العيّنات الجديدة</span></a><a class="btn line" href="/work/"><span class="t-en">See our work →</span><span class="t-ar">← شوف أعمالنا</span></a></div>
   </div>
-  <div class="phone"><video src="/assets/home/hero-loop.mp4" poster="/assets/home/hero-poster.jpg" autoplay muted loop playsinline aria-label="Clip from the JetMajlis Qatar airspace explainer"></video>
-    <div class="badge"><span class="t-en">Qatar airspace explainer</span><span class="t-ar">فيديو أجواء قطر</span><b>106K+</b></div></div>
+  <div class="phone"><video src="/assets/home/hero-loop.mp4" poster="/assets/home/hero-poster.jpg" autoplay muted loop playsinline aria-label="Clip from the JetMajlis empty legs explainer"></video>
+    <div class="badge"><span class="t-en">Empty legs explainer</span><span class="t-ar">فيديو الإمبتي ليق</span><b class="t-en">New sample</b><b class="t-ar">عيّنة جديدة</b></div></div>
 </div>
 
 <div class="wrap"><div class="stats">
@@ -85,6 +89,15 @@ footer{margin-top:80px;border-top:1px solid #161b26;padding:28px 0 44px;color:#7
   <div><b>4,400+</b><span class="t-en">new Instagram followers in two weeks</span><span class="t-ar">متابع جديد على إنستغرام خلال أسبوعين</span></div>
   <div><b>AR · EN</b><span class="t-en">Instagram · TikTok · YouTube</span><span class="t-ar">إنستغرام · تيك توك · يوتيوب</span></div>
 </div></div>
+
+<section id="samples"><div class="wrap">
+  <div class="sh"><div><div class="eyebrow" style="margin-bottom:10px"><span class="t-en">Not yet published</span><span class="t-ar">ما نُشرت بعد</span></div><h2><span class="t-en">New samples for business aviation</span><span class="t-ar">عيّنات جديدة للطيران الخاص</span></h2><p><span class="t-en">Made for charter operators, FBOs and business jet companies. They haven’t been posted anywhere yet, so you’re seeing them first.</span><span class="t-ar">مسوّاة لشركات التشارتر ومحطات الخدمة وشركات الطائرات الخاصة. ما انشرت في أي مكان للحين، فأنت أول من يشوفها.</span></p></div></div>
+  <div class="vids">
+    <div class="vid"><video src="/assets/work/empty-legs.mp4" poster="/assets/work/empty-legs.jpg" controls playsinline preload="none"></video><div class="meta"><span class="tag2">EN</span><b class="t-en">Empty legs, explained</b><b class="t-ar">رحلات الإمبتي ليق</b><span class="t-en">Why some private jet flights cost far less</span><span class="t-ar">ليش بعض رحلات الطائرات الخاصة أرخص بوايد</span><small class="t-en">For charter operators</small><small class="t-ar">لشركات التشارتر</small></div></div>
+    <div class="vid"><video src="/assets/work/mebaa.mp4" poster="/assets/work/mebaa.jpg" controls playsinline preload="none"></video><div class="meta"><span class="tag2">AR</span><b class="t-en">MEBAA Show 2026</b><b class="t-ar">معرض ميبا 2026</b><span class="t-en">The Gulf’s business aviation show in 30 seconds</span><span class="t-ar">معرض الطيران الخاص في الخليج في 30 ثانية</span><small class="t-en">For events, launches and new aircraft</small><small class="t-ar">للمعارض والإطلاقات والطائرات الجديدة</small></div></div>
+    <div class="vid"><video src="/assets/work/jet-fuel.mp4" poster="/assets/work/jet-fuel.jpg" controls playsinline preload="none"></video><div class="meta"><span class="tag2">AR</span><b class="t-en">The jet fuel squeeze</b><b class="t-ar">أزمة وقود الطائرات</b><span class="t-en">Why fuel costs jumped, shown on one map</span><span class="t-ar">ليش ارتفعت تكلفة الوقود، على خريطة وحدة</span><small class="t-en">For FBOs and fuel suppliers</small><small class="t-ar">لمحطات الخدمة وموردي الوقود</small></div></div>
+  </div>
+</div></section>
 
 <section id="watch"><div class="wrap">
   <div class="sh"><div><h2><span class="t-en">Watch</span><span class="t-ar">شاهد</span></h2><p><span class="t-en">The most-watched JetMajlis explainers. Instagram views as of December 2026.</span><span class="t-ar">أكثر فيديوهات جت مجلس مشاهدة. أرقام إنستغرام حتى ديسمبر 2026.</span></p></div>
