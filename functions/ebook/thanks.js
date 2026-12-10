@@ -18,7 +18,7 @@ export async function onRequestGet({ request, env }) {
 <h1 class="ar" style="font-size:30px">شكراً لك! ✈️</h1><p class="ar">نسختك من <b>أسرار الطيران</b> جاهزة.</p>
 <a class="b ar" href="${portal}">📘 حمّل الكتاب</a>
 <ol class="ar"><li>اضغط <b>حمّل الكتاب</b>.</li><li>اكتب <b>الإيميل اللي دفعت فيه</b>، وبيوصلك كود قصير.</li><li>اكتب الكود، وبعدها اضغط على <b>ملف PDF</b> تحت «أسرار الطيران» وحمّله.</li></ol>
-<p><small>Problem? / مشكلة؟ <a href="mailto:jetmajlis@gmail.com" style="color:#e3c27a">jetmajlis@gmail.com</a></small></p>
+<p><small>Problem? / مشكلة؟ <a href="mailto:contact@jetmajlis.com" style="color:#e3c27a">contact@jetmajlis.com</a></small></p>
 </main></body></html>`;
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
