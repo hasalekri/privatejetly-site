@@ -14,7 +14,7 @@ for (const file of required) {
 }
 
 await mkdir(new URL(directory, output), { recursive: true });
-for (const file of ['index.html', 'owner.html', '_headers']) {
+for (const file of ['index.html', 'owner.html', 'privacy.html', 'terms.html', '_headers']) {
   await copyFile(new URL(file, root), new URL(file, output));
 }
 await cp(new URL(directory, root), new URL(directory, output), { recursive: true });
