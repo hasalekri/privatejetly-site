@@ -35,7 +35,7 @@ async function brief(db) {
       WHERE m.posted_on >= date('now', '-180 days') OR m.posted_on IS NULL
       GROUP BY COALESCE(m.post_url, m.post_title, m.id) ORDER BY views DESC LIMIT 120`),
     db.prepare(`SELECT f.platform, f.recorded_on day, f.count followers FROM followers f WHERE f.recorded_on = (SELECT MAX(recorded_on) FROM followers WHERE platform = f.platform) GROUP BY f.platform`),
-    db.prepare(`SELECT id, title, stage, language, created_at, CASE WHEN studio IS NOT NULL THEN 1 ELSE 0 END auto
+    db.prepare(`SELECT id, title, stage, language, ai_note, created_at, CASE WHEN studio IS NOT NULL THEN 1 ELSE 0 END auto
       FROM content WHERE created_at >= date('now', '-120 days') ORDER BY created_at DESC LIMIT 200`),
     db.prepare(`SELECT title, url, publisher, published_on FROM sources WHERE created_at >= date('now', '-10 days') ORDER BY COALESCE(published_on, created_at) DESC LIMIT 40`),
     db.prepare(`SELECT id, title, created_at FROM content WHERE studio IS NOT NULL AND ai_state = 'making' AND created_at >= datetime('now', '-6 hours')`),
