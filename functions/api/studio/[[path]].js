@@ -71,6 +71,7 @@ async function putFile(db, url, req) {
   if (!buf.length) return err('Empty body');
   if (buf.length > 90_000_000) return err('Too large', 413);
   const mime = (req.headers.get('Content-Type') || 'video/mp4').split(';')[0].slice(0, 60);
+  await prune(db, buf.length);
   // Replace any earlier file of this lang/kind.
   const old = await db.prepare(`SELECT id FROM studio_files WHERE content_id = ? AND lang = ? AND kind = ?`).bind(cid, lang, kind).all();
   for (const o of old.results) await db.batch([db.prepare(`DELETE FROM studio_chunks WHERE file_id = ?`).bind(o.id), db.prepare(`DELETE FROM studio_files WHERE id = ?`).bind(o.id)]);
@@ -154,10 +155,23 @@ async function updSlot(db, id, b) {
   return json({ ok: true });
 }
 
-/** Keep storage small: drop video bytes for studio items older than 30 days (rows and captions stay). */
-async function prune(db) {
-  const old = await db.prepare(`SELECT f.id FROM studio_files f JOIN content c ON c.id = f.content_id WHERE c.created_at < datetime('now', '-30 days') AND f.chunks > 0 LIMIT 50`).all();
-  for (const f of old.results) await db.batch([db.prepare(`DELETE FROM studio_chunks WHERE file_id = ?`).bind(f.id), db.prepare(`UPDATE studio_files SET chunks = 0 WHERE id = ?`).bind(f.id)]);
+/** Keep the shared D1 database small (Workers Free: 500 MB max). Video bytes only; rows, scripts and captions stay.
+ *  1) posted / "not good" items: drop after 2 days  2) everything: drop after 14 days  3) hard cap: 350 MB total. */
+const CAP = 350_000_000;
+async function drop(db, fid) {
+  await db.batch([db.prepare(`DELETE FROM studio_chunks WHERE file_id = ?`).bind(fid), db.prepare(`UPDATE studio_files SET chunks = 0 WHERE id = ?`).bind(fid)]);
+}
+async function prune(db, incoming = 0) {
+  const old = await db.prepare(`SELECT f.id FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.chunks > 0 AND (
+      ((c.stage = 'posted' OR c.ai_note = 'rejected') AND c.updated_at < datetime('now', '-2 days'))
+      OR f.created_at < datetime('now', '-14 days')) LIMIT 100`).all();
+  for (const f of old.results) await drop(db, f.id);
+  let tot = (await db.prepare(`SELECT COALESCE(SUM(size), 0) b FROM studio_files WHERE chunks > 0`).first()).b + incoming;
+  if (tot <= CAP) return;
+  // over the cap: posted/rejected first, then oldest
+  const all = await db.prepare(`SELECT f.id, f.size FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.chunks > 0
+    ORDER BY CASE WHEN c.stage = 'posted' OR c.ai_note = 'rejected' THEN 0 ELSE 1 END, f.created_at LIMIT 200`).all();
+  for (const f of all.results) { if (tot <= CAP) break; await drop(db, f.id); tot -= f.size; }
 }
 
 /** Azure Speech (free F0 tier). Key and region live as Cloudflare secrets AZURE_SPEECH_KEY / AZURE_SPEECH_REGION.
