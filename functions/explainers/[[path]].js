@@ -8,10 +8,12 @@ function parts(script) {
   const s = String(script || ''); const m = s.match(/^EN:\n([\s\S]*?)\n\nAR:\n([\s\S]*)$/);
   return m ? { en: m[1].trim(), ar: m[2].trim() } : { en: s.trim(), ar: '' };
 }
-function paras(text) {   // spoken lines → readable paragraphs of ~3 sentences
-  const lines = String(text || '').split(/\n+/).map(x => x.trim()).filter(Boolean); const out = [];
-  for (let i = 0; i < lines.length; i += 3) out.push(lines.slice(i, i + 3).join(' '));
-  return out;
+function paras(text, skip = '') {   // spoken script → readable paragraphs of ~3 sentences
+  let t = String(text || '').replace(/\s*\n+\s*/g, ' ').trim();
+  if (skip && t.startsWith(skip.trim())) t = t.slice(skip.trim().length).trim();
+  const sent = t.match(/[^.!?؟]+[.!?؟]+["'”’)]*\s*|[^.!?؟]+$/g) || []; const out = [];
+  for (let i = 0; i < sent.length; i += 3) out.push(sent.slice(i, i + 3).join('').trim());
+  return out.filter(Boolean);
 }
 function sources(studio) {
   let st = {}; try { st = JSON.parse(studio || '{}'); } catch {}
@@ -60,7 +62,7 @@ export async function onRequestGet({ params, env }) {
   if (!r) return html(shell('Not found — JetMajlis', '', '/explainers/', `<p>${T('That explainer is not here.', 'هالشرح مو موجود.')} <a href="/explainers/">${T('See all explainers', 'كل الشروحات')}</a></p>`, true), 404);
   const a = item(r), sp = parts(r.script), src = sources(r.studio);
   if (p !== a.url.slice('/explainers/'.length)) return Response.redirect(`https://jetmajlis.com${a.url}`, 301);
-  const en = paras(sp.en).map(x => `<p>${esc(x)}</p>`).join(''), arb = paras(sp.ar).map(x => `<p>${esc(x)}</p>`).join('');
+  const en = paras(sp.en, r.hook).map(x => `<p>${esc(x)}</p>`).join(''), arb = paras(sp.ar).map(x => `<p>${esc(x)}</p>`).join('');
   const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: r.title, datePublished: r.publish_date || undefined, author: { '@type': 'Organization', name: 'JetMajlis' }, publisher: { '@type': 'Organization', name: 'JetMajlis' }, mainEntityOfPage: `https://jetmajlis.com${a.url}` };
   const body = `<article class="article"><a class="crumb" href="/explainers/">${T('All explainers', 'كل الشروحات')}</a>
     <h1 dir="auto">${esc(r.title)}</h1>${r.hook ? `<p class="dek" dir="auto">${esc(r.hook)}</p>` : ''}
