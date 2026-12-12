@@ -8,7 +8,9 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS studio_files (id INTEGER PRIMARY KEY AUTOINCREMENT, content_id INTEGER NOT NULL, lang TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'video', mime TEXT NOT NULL DEFAULT 'video/mp4', size INTEGER NOT NULL DEFAULT 0, chunks INTEGER NOT NULL DEFAULT 0, name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
   `CREATE INDEX IF NOT EXISTS idx_studio_files_content ON studio_files(content_id)`,
   `CREATE TABLE IF NOT EXISTS studio_chunks (file_id INTEGER NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (file_id, idx))`,
+  `CREATE TABLE IF NOT EXISTS studio_plan (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, slot INTEGER NOT NULL, run_at TEXT, title TEXT NOT NULL, format TEXT, angle TEXT, why TEXT, basis TEXT, sources TEXT, status TEXT NOT NULL DEFAULT 'planned', edited INTEGER NOT NULL DEFAULT 0, note TEXT, progress TEXT, content_id INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(day, slot))`,
 ];
+const londonDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 const MEDIA_HOSTS = /^(upload\.wikimedia\.org|images\.pexels\.com|videos\.pexels\.com|cdn\.pixabay\.com|pixabay\.com|live\.staticflickr\.com|farm\d+\.staticflickr\.com|api\.openverse\.org|[a-z0-9-]+\.openverse\.org|images\.nasa\.gov|images-assets\.nasa\.gov|[a-z0-9.-]+\.wikimedia\.org)$/i;
 
 const json = (b, s = 200) => Response.json(b, { status: s, headers: { 'Cache-Control': 'no-store' } });
@@ -104,8 +106,52 @@ async function saveItem(db, b, id) {
   if (b.state === 'failed') sets.push(`ai_state = NULL`, `ai_note = 'rejected'`);
   else if (b.state === 'making') sets.push(`ai_state = 'making'`);
   await db.prepare(`UPDATE content SET ${sets.join(', ')} WHERE id = ? AND studio IS NOT NULL`).bind(...vals, id).run();
+  if (b.state === 'ready' || b.state === 'failed')
+    await db.prepare(`UPDATE studio_plan SET status = ?, progress = ?, updated_at = datetime('now') WHERE content_id = ?`)
+      .bind(b.state, b.state === 'ready' ? 'Ready in Auto Studio' : STR(b.studio?.reason, 300) || 'Skipped', id).run();
   if (b.state === 'ready') await prune(db);
   return json({ ok: true, id });
+}
+
+// ---------- Daily plan (planner run writes it ≈09:00 London; Hasan can edit in Ops; producer runs claim slots) ----------
+async function getPlan(db, day) {
+  const r = await db.prepare(`SELECT * FROM studio_plan WHERE day = ? ORDER BY slot`).bind(day).all();
+  return json({ day, slots: r.results });
+}
+async function putPlan(db, b) {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(b.day || '') ? b.day : londonDay();
+  const slots = Array.isArray(b.slots) ? b.slots.slice(0, 12) : [];
+  let n = 0;
+  for (const x of slots) {
+    const slot = Number(x.slot); if (!Number.isInteger(slot) || slot < 1 || !x.title) continue;
+    // never overwrite a slot Hasan edited, or one already started
+    await db.prepare(`INSERT INTO studio_plan (day, slot, run_at, title, format, angle, why, basis, sources) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(day, slot) DO UPDATE SET run_at = excluded.run_at, title = excluded.title, format = excluded.format, angle = excluded.angle,
+        why = excluded.why, basis = excluded.basis, sources = excluded.sources, updated_at = datetime('now')
+      WHERE studio_plan.edited = 0 AND studio_plan.status = 'planned'`)
+      .bind(day, slot, STR(x.run_at, 8), STR(x.title, 200), STR(x.format, 80), STR(x.angle, 1500), STR(x.why, 800), STR(x.basis, 20),
+        x.sources ? JSON.stringify(x.sources).slice(0, 4000) : null).run();
+    n++;
+  }
+  return json({ ok: true, day, written: n });
+}
+/** Claim the next slot for this run: planned or "swap" (Hasan wants a different idea). Atomic. */
+async function nextSlot(db, b) {
+  const day = b.day || londonDay();
+  const row = await db.prepare(`UPDATE studio_plan SET status = 'making', progress = 'Starting', updated_at = datetime('now')
+    WHERE id = (SELECT id FROM studio_plan WHERE day = ? AND status IN ('planned', 'swap') ORDER BY slot LIMIT 1)
+    RETURNING *, (SELECT COUNT(*) FROM studio_plan WHERE day = ?) AS plan_size`).bind(day, day).first();
+  if (row) return json({ slot: row, swap: false });
+  const size = await db.prepare(`SELECT COUNT(*) n FROM studio_plan WHERE day = ?`).bind(day).first();
+  return json({ slot: null, plan_exists: (size?.n || 0) > 0 });
+}
+async function updSlot(db, id, b) {
+  const sets = [`updated_at = datetime('now')`], vals = [];
+  for (const [k, n] of [['progress', 300], ['title', 200], ['angle', 1500], ['why', 800], ['format', 80]]) if (typeof b[k] === 'string') { sets.push(`${k} = ?`); vals.push(STR(b[k], n)); }
+  if (['making', 'ready', 'failed', 'planned'].includes(b.status)) { sets.push('status = ?'); vals.push(b.status); }
+  if (Number(b.content_id) > 0) { sets.push('content_id = ?'); vals.push(Number(b.content_id)); }
+  await db.prepare(`UPDATE studio_plan SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
+  return json({ ok: true });
 }
 
 /** Keep storage small: drop video bytes for studio items older than 30 days (rows and captions stay). */
@@ -193,6 +239,10 @@ export async function onRequest({ request, env, params }) {
   if (m === 'POST' && a === 'item' && !b) return saveItem(db, await request.json().catch(() => ({})), 0);
   if (m === 'POST' && a === 'item' && Number(b) > 0) return saveItem(db, await request.json().catch(() => ({})), Number(b));
   if (m === 'PUT' && a === 'file') return putFile(db, url, request);
+  if (a === 'plan' && m === 'GET') return getPlan(db, url.searchParams.get('day') || londonDay());
+  if (a === 'plan' && m === 'PUT') return putPlan(db, await request.json().catch(() => ({})));
+  if (a === 'plan' && m === 'POST' && b === 'next') return nextSlot(db, await request.json().catch(() => ({})));
+  if (a === 'plan' && m === 'POST' && Number(b) > 0) return updSlot(db, Number(b), await request.json().catch(() => ({})));
   if (a === 'tts' && b === 'gemini') return geminiTts(env, request, m, url);
   if (a === 'tts') return azureTts(env, request, m, b);
   return err('Not found', 404);
