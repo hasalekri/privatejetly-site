@@ -32,9 +32,9 @@ function shell(title, desc, canonical, body, noindex = false) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="https://jetmajlis.com${canonical}">
 ${noindex ? '<meta name="robots" content="noindex">' : ''}<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="https://jetmajlis.com/assets/home/hero-poster.jpg">
-<meta name="theme-color" content="#18191B"><link rel="icon" href="/favicon.svg"><link rel="preload" href="/assets/v3/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#18191B"><link rel="icon" href="/favicon.svg"><link rel="preload" href="/assets/v3/fonts/cormorant-500.woff2" as="font" type="font/woff2" crossorigin>
 
-<link rel="stylesheet" href="/assets/v3/site.css?v=3"></head><body>
+<link rel="stylesheet" href="/assets/v3/site.css?v=4"></head><body>
 <header class="top"><nav class="wrap" aria-label="Main navigation"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26"><span>Jet<i>Majlis</i></span></a>
 <div class="links"><a class="hide-s" href="/explainers/">${T('Explainers', 'الشروحات')}</a><a class="hide-s" href="/#studio">${T('Studio', 'الستوديو')}</a><button class="lang" type="button" id="langbtn">العربية</button><a class="btn gold sm" href="/#contact">${T('Start a project', 'ابدأ مشروعك')}</a></div></nav></header>
 <main class="page"><div class="wrap">${body}</div></main>
