@@ -11,6 +11,7 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS studio_plan (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, slot INTEGER NOT NULL, run_at TEXT, title TEXT NOT NULL, format TEXT, angle TEXT, why TEXT, basis TEXT, sources TEXT, status TEXT NOT NULL DEFAULT 'planned', edited INTEGER NOT NULL DEFAULT 0, note TEXT, progress TEXT, content_id INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(day, slot))`,
 ];
 const OUTREACH_DDL = `CREATE TABLE IF NOT EXISTS studio_outreach (id INTEGER PRIMARY KEY AUTOINCREMENT, company_id INTEGER, company TEXT NOT NULL, website TEXT, country TEXT, segment TEXT, contact_email TEXT, contact_name TEXT, contact_role TEXT, contact_source TEXT, angle TEXT, why TEXT, sample_content_id INTEGER, token TEXT, email_subject TEXT, email_body TEXT, status TEXT NOT NULL DEFAULT 'drafting', progress TEXT, sent_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')))`;
+const IDEAS_DDL = `CREATE TABLE IF NOT EXISTS studio_ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, lane TEXT NOT NULL, title TEXT NOT NULL, pitch TEXT, why TEXT, basis TEXT, format TEXT, score INTEGER NOT NULL DEFAULT 50, sources TEXT, data TEXT, status TEXT NOT NULL DEFAULT 'pool', queued_at TEXT, reason TEXT, used_content_id INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')))`;
 const londonDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 const MEDIA_HOSTS = /^(upload\.wikimedia\.org|images\.pexels\.com|videos\.pexels\.com|cdn\.pixabay\.com|pixabay\.com|live\.staticflickr\.com|farm\d+\.staticflickr\.com|api\.openverse\.org|[a-z0-9-]+\.openverse\.org|images\.nasa\.gov|images-assets\.nasa\.gov|[a-z0-9.-]+\.wikimedia\.org)$/i;
 
@@ -24,7 +25,7 @@ function same(a, b) {
 }
 
 async function ensure(db) {
-  await db.batch([...DDL, OUTREACH_DDL].map(s => db.prepare(s)));
+  await db.batch([...DDL, OUTREACH_DDL, IDEAS_DDL].map(s => db.prepare(s)));
   const cols = await db.prepare(`SELECT name FROM pragma_table_info('content')`).all();
   if (!cols.results.some(c => c.name === 'studio')) await db.prepare(`ALTER TABLE content ADD COLUMN studio TEXT`).run();
   const fc = await db.prepare(`SELECT name FROM pragma_table_info('studio_files')`).all();
@@ -45,8 +46,12 @@ async function brief(db) {
     db.prepare(`SELECT title, url, publisher, published_on FROM sources WHERE created_at >= date('now', '-10 days') ORDER BY COALESCE(published_on, created_at) DESC LIMIT 40`),
     db.prepare(`SELECT id, title, created_at FROM content WHERE studio IS NOT NULL AND ai_state = 'making' AND created_at >= datetime('now', '-6 hours')`),
   ]);
+  const ideas = await db.prepare(`SELECT lane, title, status, reason, updated_at FROM studio_ideas WHERE status IN ('pool', 'queued')
+     OR (status = 'rejected' AND updated_at > datetime('now', '-60 days')) ORDER BY updated_at DESC LIMIT 200`).all().catch(() => ({ results: [] }));
   return {
     generated_at: new Date().toISOString(),
+    idea_decks: ideas.results.filter(i => i.status !== 'rejected'),
+    rejected_ideas: ideas.results.filter(i => i.status === 'rejected'),   // Hasan said no (with reason) — learn from these
     posts: posts.results, followers: followers.results, recent_titles: recent.results,
     research: research.results, in_progress: making.results,
   };
@@ -154,6 +159,31 @@ async function outreachUpdate(db, id, b) {
   if (['drafting', 'ready', 'failed'].includes(b.status)) { sets.push('status = ?'); vals.push(b.status); }
   await db.prepare(`UPDATE studio_outreach SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
   return json({ ok: true });
+}
+
+// ---------- Idea decks (Hasan clicks Make this / Not this in Ops; runs fill and consume) ----------
+async function ideasPut(db, b) {
+  const lane = ['reel', 'long', 'prospect'].includes(b.lane) ? b.lane : null;
+  if (!lane || !Array.isArray(b.ideas)) return err('lane (reel|long|prospect) and ideas[] required');
+  let added = 0;
+  for (const x of b.ideas.slice(0, 30)) {
+    if (!x.title) continue;
+    const dup = await db.prepare(`SELECT id FROM studio_ideas WHERE lane = ? AND lower(title) = lower(?)`).bind(lane, STR(x.title, 200)).first();
+    if (dup) continue;
+    await db.prepare(`INSERT INTO studio_ideas (lane, title, pitch, why, basis, format, score, sources, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(lane, STR(x.title, 200), STR(x.pitch, 600), STR(x.why, 800), STR(x.basis, 20), STR(x.format, 80), Math.max(1, Math.min(100, Number(x.score) || 50)),
+        x.sources ? JSON.stringify(x.sources).slice(0, 4000) : null, x.data ? JSON.stringify(x.data).slice(0, 6000) : null).run();
+    added++;
+  }
+  const n = await db.prepare(`SELECT COUNT(*) n FROM studio_ideas WHERE lane = ? AND status IN ('pool', 'queued')`).bind(lane).first();
+  return json({ ok: true, added, deck_size: n.n });
+}
+async function ideasNext(db, b) {
+  const lane = b.lane;
+  const row = await db.prepare(`UPDATE studio_ideas SET status = 'used', updated_at = datetime('now')
+    WHERE id = (SELECT id FROM studio_ideas WHERE lane = ? AND status IN ('queued', 'pool') ORDER BY CASE status WHEN 'queued' THEN 0 ELSE 1 END, queued_at, score DESC, id LIMIT 1)
+    RETURNING *`).bind(lane).first();
+  return json({ idea: row || null });
 }
 
 // ---------- Daily plan (planner run writes it ≈09:00 London; Hasan can edit in Ops; producer runs claim slots) ----------
@@ -333,6 +363,19 @@ export async function onRequest({ request, env, params }) {
   if (a === 'outreach' && m === 'GET') return outreachKnown(db);
   if (a === 'outreach' && m === 'POST' && !b) return outreachCreate(db, await request.json().catch(() => ({})));
   if (a === 'outreach' && m === 'POST' && Number(b) > 0) return outreachUpdate(db, Number(b), await request.json().catch(() => ({})));
+  if (a === 'ideas' && m === 'GET') {
+    const lane = url.searchParams.get('lane');
+    const r = await db.prepare(`SELECT * FROM studio_ideas WHERE (? IS NULL OR lane = ?) AND status IN ('pool', 'queued') ORDER BY lane, CASE status WHEN 'queued' THEN 0 ELSE 1 END, queued_at, score DESC`).bind(lane, lane).all();
+    return json(r.results);
+  }
+  if (a === 'ideas' && m === 'PUT') return ideasPut(db, await request.json().catch(() => ({})));
+  if (a === 'ideas' && m === 'POST' && b === 'next') return ideasNext(db, await request.json().catch(() => ({})));
+  if (a === 'ideas' && m === 'POST' && Number(b) > 0) {
+    const x = await request.json().catch(() => ({}));
+    await db.prepare(`UPDATE studio_ideas SET used_content_id = COALESCE(?, used_content_id), status = CASE WHEN ? IN ('used', 'pool') THEN ? ELSE status END, updated_at = datetime('now') WHERE id = ?`)
+      .bind(Number(x.used_content_id) || null, x.status || '', x.status || '', Number(b)).run();
+    return json({ ok: true });
+  }
   if (a === 'plan' && m === 'GET') return getPlan(db, url.searchParams.get('day') || londonDay());
   if (a === 'plan' && m === 'PUT') return putPlan(db, await request.json().catch(() => ({})));
   if (a === 'plan' && m === 'POST' && b === 'next') return nextSlot(db, await request.json().catch(() => ({})));
