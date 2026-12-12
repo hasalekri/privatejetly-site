@@ -34,10 +34,6 @@
   back.addEventListener('click', () => show(Math.max(0, at - 1)));
   form.querySelectorAll('input[name="service"]').forEach(r => r.addEventListener('change', () => setTimeout(() => { if (at === 0) show(1); }, 260)));
 
-  function mailFallback(d) {
-    const lines = [`Service: ${d.service}`, d.lang && `Language: ${d.lang}`, d.when && `Timeline: ${d.when}`, d.budget && `Budget: ${d.budget}`, '', `Name: ${d.name}`, d.company && `Company: ${d.company}`, d.phone && `Phone: ${d.phone}`, '', d.brief].filter(x => typeof x === 'string');
-    location.href = `mailto:contact@jetmajlis.com?subject=${encodeURIComponent('Project request' + (d.company ? ' — ' + d.company : ''))}&body=${encodeURIComponent(lines.join('\n'))}`;
-  }
   form.addEventListener('submit', async e => {
     e.preventDefault(); if (!check(2)) return;
     const d = Object.fromEntries(new FormData(form)); d.t = Date.now() - opened; d.ui = ar() ? 'ar' : 'en';
@@ -49,9 +45,8 @@
         root.querySelector('.ref').textContent = j.ref; form.hidden = true; root.querySelector('.fp-route').classList.add('arrived');
         wps.forEach(w => w.classList.add('on', 'done')); legs.forEach(l => l.classList.add('on'));
         root.querySelector('.fp-done').hidden = false; root.classList.add('sent');
-      } else if (j.fallback) mailFallback(d);
-      else err.textContent = j.error || msg('Something went wrong. Please try again.', 'صار خطأ، حاول مرة ثانية.');
-    } catch { mailFallback(d); }
+      } else err.textContent = j.error || msg('Something went wrong. Please try again.', 'صار خطأ، حاول مرة ثانية.');
+    } catch { err.textContent = msg('Connection problem. Please try again in a moment.', 'مشكلة في الاتصال، حاول بعد شوي.'); }
     finally { send.disabled = false; send.classList.remove('busy'); }
   });
   show(0);
