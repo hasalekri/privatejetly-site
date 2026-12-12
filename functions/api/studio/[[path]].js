@@ -239,6 +239,12 @@ export async function onRequest({ request, env, params }) {
   if (m === 'POST' && a === 'item' && !b) return saveItem(db, await request.json().catch(() => ({})), 0);
   if (m === 'POST' && a === 'item' && Number(b) > 0) return saveItem(db, await request.json().catch(() => ({})), Number(b));
   if (m === 'PUT' && a === 'file') return putFile(db, url, request);
+  if (m === 'GET' && a === 'storage') {
+    const pc = await db.prepare(`PRAGMA page_count`).first().catch(e => ({ err: String(e) }));
+    const ps = await db.prepare(`PRAGMA page_size`).first().catch(e => ({ err: String(e) }));
+    const v = await db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(size),0) bytes FROM studio_files WHERE chunks > 0`).first();
+    return json({ page_count: pc, page_size: ps, videos: v });
+  }
   if (m === 'GET' && a === 'files') {   // finished items + their files (for re-touching a delivered video)
     const r = await db.prepare(`SELECT c.id, c.title, c.stage, c.ai_note, c.created_at, f.id file_id, f.lang, f.size, f.name FROM content c
       JOIN studio_files f ON f.content_id = c.id AND f.kind = 'video' AND f.chunks > 0
