@@ -239,6 +239,23 @@ export async function onRequest({ request, env, params }) {
   if (m === 'POST' && a === 'item' && !b) return saveItem(db, await request.json().catch(() => ({})), 0);
   if (m === 'POST' && a === 'item' && Number(b) > 0) return saveItem(db, await request.json().catch(() => ({})), Number(b));
   if (m === 'PUT' && a === 'file') return putFile(db, url, request);
+  if (m === 'GET' && a === 'files') {   // finished items + their files (for re-touching a delivered video)
+    const r = await db.prepare(`SELECT c.id, c.title, c.stage, c.ai_note, c.created_at, f.id file_id, f.lang, f.size, f.name FROM content c
+      JOIN studio_files f ON f.content_id = c.id AND f.kind = 'video' AND f.chunks > 0
+      WHERE c.studio IS NOT NULL AND c.created_at >= datetime('now', ?) ORDER BY c.id DESC, f.lang`).bind(`-${Math.min(30, Number(url.searchParams.get('days')) || 2)} days`).all();
+    return json(r.results);
+  }
+  if (m === 'GET' && a === 'file' && Number(b) > 0) {
+    const f = await db.prepare(`SELECT id, mime, chunks FROM studio_files WHERE id = ?`).bind(Number(b)).first();
+    if (!f || !f.chunks) return err('Not found', 404);
+    const stream = new ReadableStream({ async start(ctrl) {
+      for (let i = 0; i < f.chunks; i++) {
+        const row = await db.prepare(`SELECT data FROM studio_chunks WHERE file_id = ? AND idx = ?`).bind(f.id, i).first();
+        if (!row) break; ctrl.enqueue(row.data instanceof ArrayBuffer ? new Uint8Array(row.data) : new Uint8Array(row.data));
+      }
+      ctrl.close(); } });
+    return new Response(stream, { headers: { 'Content-Type': f.mime } });
+  }
   if (a === 'plan' && m === 'GET') return getPlan(db, url.searchParams.get('day') || londonDay());
   if (a === 'plan' && m === 'PUT') return putPlan(db, await request.json().catch(() => ({})));
   if (a === 'plan' && m === 'POST' && b === 'next') return nextSlot(db, await request.json().catch(() => ({})));
