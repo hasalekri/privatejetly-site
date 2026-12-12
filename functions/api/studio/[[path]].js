@@ -1,0 +1,133 @@
+// Auto Studio bridge: the scheduled Claude runs talk to JetMajlis Ops through here.
+// Guarded by a long random key kept in Ops settings (studio_key) and in the private studio repo.
+// Every route needs header X-Studio-Key. Nothing here is linked from the public site.
+import { searchFootage } from '../../_lib/footage.js';
+
+const CHUNK = 1_000_000;
+const DDL = [
+  `CREATE TABLE IF NOT EXISTS studio_files (id INTEGER PRIMARY KEY AUTOINCREMENT, content_id INTEGER NOT NULL, lang TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'video', mime TEXT NOT NULL DEFAULT 'video/mp4', size INTEGER NOT NULL DEFAULT 0, chunks INTEGER NOT NULL DEFAULT 0, name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+  `CREATE INDEX IF NOT EXISTS idx_studio_files_content ON studio_files(content_id)`,
+  `CREATE TABLE IF NOT EXISTS studio_chunks (file_id INTEGER NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (file_id, idx))`,
+];
+const MEDIA_HOSTS = /^(upload\.wikimedia\.org|images\.pexels\.com|videos\.pexels\.com|cdn\.pixabay\.com|pixabay\.com|live\.staticflickr\.com|farm\d+\.staticflickr\.com|api\.openverse\.org|[a-z0-9-]+\.openverse\.org|images\.nasa\.gov|images-assets\.nasa\.gov|[a-z0-9.-]+\.wikimedia\.org)$/i;
+
+const json = (b, s = 200) => Response.json(b, { status: s, headers: { 'Cache-Control': 'no-store' } });
+const err = (m, s = 400) => json({ error: m }, s);
+
+function same(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+async function ensure(db) {
+  await db.batch(DDL.map(s => db.prepare(s)));
+  const cols = await db.prepare(`SELECT name FROM pragma_table_info('content')`).all();
+  if (!cols.results.some(c => c.name === 'studio')) await db.prepare(`ALTER TABLE content ADD COLUMN studio TEXT`).run();
+}
+
+async function brief(db) {
+  const [posts, followers, recent, research, making] = await db.batch([
+    db.prepare(`SELECT COALESCE(c.title, m.post_title) title, m.platform, m.posted_on, MAX(m.views) views, MAX(m.likes) likes, MAX(m.comments) comments,
+        MAX(m.shares) shares, MAX(m.saves) saves, MAX(m.follows) follows, MAX(m.avg_watch_seconds) avg_watch_s, MAX(m.skip_rate_pct) skip_rate_pct,
+        MAX(m.retention_pct) retention_pct, m.post_url
+      FROM metrics m LEFT JOIN content c ON c.id = m.content_id
+      WHERE m.posted_on >= date('now', '-180 days') OR m.posted_on IS NULL
+      GROUP BY COALESCE(m.post_url, m.post_title, m.id) ORDER BY views DESC LIMIT 120`),
+    db.prepare(`SELECT f.platform, f.recorded_on day, f.count followers FROM followers f WHERE f.recorded_on = (SELECT MAX(recorded_on) FROM followers WHERE platform = f.platform) GROUP BY f.platform`),
+    db.prepare(`SELECT id, title, stage, language, created_at, CASE WHEN studio IS NOT NULL THEN 1 ELSE 0 END auto
+      FROM content WHERE created_at >= date('now', '-120 days') ORDER BY created_at DESC LIMIT 200`),
+    db.prepare(`SELECT title, url, publisher, published_on FROM sources WHERE created_at >= date('now', '-10 days') ORDER BY COALESCE(published_on, created_at) DESC LIMIT 40`),
+    db.prepare(`SELECT id, title, created_at FROM content WHERE studio IS NOT NULL AND ai_state = 'making' AND created_at >= datetime('now', '-6 hours')`),
+  ]);
+  return {
+    generated_at: new Date().toISOString(),
+    posts: posts.results, followers: followers.results, recent_titles: recent.results,
+    research: research.results, in_progress: making.results,
+  };
+}
+
+async function proxy(target) {
+  let u; try { u = new URL(target); } catch { return err('Bad url'); }
+  if (u.protocol !== 'https:' || !MEDIA_HOSTS.test(u.hostname)) return err('Host not allowed', 403);
+  const r = await fetch(u.toString(), { headers: { 'User-Agent': 'JetMajlisStudio/1.0 (contact@jetmajlis.com)' }, redirect: 'follow' });
+  if (!r.ok) return err(`Upstream ${r.status}`, 502);
+  const len = Number(r.headers.get('Content-Length') || 0);
+  if (len > 80_000_000) return err('Too large', 413);
+  return new Response(r.body, { headers: { 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream', ...(len ? { 'Content-Length': String(len) } : {}) } });
+}
+
+async function putFile(db, url, req) {
+  const cid = Number(url.searchParams.get('content_id'));
+  const lang = (url.searchParams.get('lang') || '').slice(0, 8);
+  const kind = (url.searchParams.get('kind') || 'video').slice(0, 16);
+  const name = (url.searchParams.get('name') || '').replace(/[^\w .()-]/g, '').slice(0, 120) || null;
+  if (!Number.isInteger(cid) || cid <= 0 || !['en', 'ar'].includes(lang)) return err('content_id and lang (en|ar) required');
+  const own = await db.prepare(`SELECT id FROM content WHERE id = ? AND studio IS NOT NULL`).bind(cid).first();
+  if (!own) return err('Unknown studio item', 404);
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (!buf.length) return err('Empty body');
+  if (buf.length > 90_000_000) return err('Too large', 413);
+  const mime = (req.headers.get('Content-Type') || 'video/mp4').split(';')[0].slice(0, 60);
+  // Replace any earlier file of this lang/kind.
+  const old = await db.prepare(`SELECT id FROM studio_files WHERE content_id = ? AND lang = ? AND kind = ?`).bind(cid, lang, kind).all();
+  for (const o of old.results) await db.batch([db.prepare(`DELETE FROM studio_chunks WHERE file_id = ?`).bind(o.id), db.prepare(`DELETE FROM studio_files WHERE id = ?`).bind(o.id)]);
+  const ins = await db.prepare(`INSERT INTO studio_files (content_id, lang, kind, mime, size, chunks, name) VALUES (?, ?, ?, ?, ?, 0, ?)`).bind(cid, lang, kind, mime, buf.length, name).run();
+  const fid = ins.meta.last_row_id;
+  const n = Math.ceil(buf.length / CHUNK);
+  for (let i = 0; i < n; i += 4) {
+    const stmts = [];
+    for (let j = i; j < Math.min(n, i + 4); j++) stmts.push(db.prepare(`INSERT INTO studio_chunks (file_id, idx, data) VALUES (?, ?, ?)`).bind(fid, j, buf.subarray(j * CHUNK, Math.min(buf.length, (j + 1) * CHUNK))));
+    await db.batch(stmts);
+  }
+  await db.prepare(`UPDATE studio_files SET chunks = ? WHERE id = ?`).bind(n, fid).run();
+  return json({ ok: true, file_id: fid, size: buf.length, chunks: n });
+}
+
+const STR = (v, n) => (v == null ? null : String(v).slice(0, n));
+
+async function saveItem(db, b, id) {
+  const studio = JSON.stringify(b.studio ?? {}).slice(0, 60000);
+  const caption = b.caption_en || b.caption_ar ? `EN:\n${b.caption_en ?? ''}\n\nAR:\n${b.caption_ar ?? ''}` : null;
+  const script = b.script_en || b.script_ar ? `EN:\n${b.script_en ?? ''}\n\nAR:\n${b.script_ar ?? ''}` : null;
+  if (!id) {
+    if (!b.title) return err('title required');
+    const r = await db.prepare(`INSERT INTO content (title, format, language, stage, platforms, hook, notes, brief, script, caption, ai_step, ai_state, studio)
+      VALUES (?, 'reel', 'both', 'script', 'instagram,tiktok,youtube', ?, '[studio:auto]', ?, ?, ?, 'script', 'making', ?)`)
+      .bind(STR(b.title, 200), STR(b.hook, 400), STR(b.brief, 8000), STR(script, 20000), STR(caption, 8000), studio).run();
+    return json({ ok: true, id: r.meta.last_row_id });
+  }
+  const sets = ['studio = ?', `updated_at = datetime('now')`]; const vals = [studio];
+  for (const [col, v, n] of [['title', b.title, 200], ['hook', b.hook, 400], ['brief', b.brief, 8000], ['script', script, 20000], ['caption', caption, 8000]])
+    if (v) { sets.push(`${col} = ?`); vals.push(STR(v, n)); }
+  if (b.state === 'ready') sets.push(`stage = 'scheduled'`, `ai_step = 'files'`, `ai_state = 'review'`);
+  if (b.state === 'failed') sets.push(`ai_state = NULL`, `ai_note = 'rejected'`);
+  else if (b.state === 'making') sets.push(`ai_state = 'making'`);
+  await db.prepare(`UPDATE content SET ${sets.join(', ')} WHERE id = ? AND studio IS NOT NULL`).bind(...vals, id).run();
+  if (b.state === 'ready') await prune(db);
+  return json({ ok: true, id });
+}
+
+/** Keep storage small: drop video bytes for studio items older than 30 days (rows and captions stay). */
+async function prune(db) {
+  const old = await db.prepare(`SELECT f.id FROM studio_files f JOIN content c ON c.id = f.content_id WHERE c.created_at < datetime('now', '-30 days') AND f.chunks > 0 LIMIT 50`).all();
+  for (const f of old.results) await db.batch([db.prepare(`DELETE FROM studio_chunks WHERE file_id = ?`).bind(f.id), db.prepare(`UPDATE studio_files SET chunks = 0 WHERE id = ?`).bind(f.id)]);
+}
+
+export async function onRequest({ request, env, params }) {
+  const db = env.OPS_DB;
+  if (!db) return err('Not configured', 503);
+  const key = await db.prepare(`SELECT value FROM settings WHERE key = 'studio_key'`).first().catch(() => null);
+  if (!key?.value || !same(request.headers.get('X-Studio-Key') || '', key.value)) return err('Not found', 404);
+  await ensure(db);
+  const url = new URL(request.url);
+  const [a, b] = Array.isArray(params.path) ? params.path : [params.path].filter(Boolean);
+  const m = request.method;
+  if (m === 'GET' && a === 'brief') return json(await brief(db));
+  if (m === 'GET' && a === 'footage') { const r = await searchFootage(url.searchParams, {}); return json(r.data, r.status); }
+  if (m === 'GET' && a === 'fetch') return proxy(url.searchParams.get('url') || '');
+  if (m === 'POST' && a === 'item' && !b) return saveItem(db, await request.json().catch(() => ({})), 0);
+  if (m === 'POST' && a === 'item' && Number(b) > 0) return saveItem(db, await request.json().catch(() => ({})), Number(b));
+  if (m === 'PUT' && a === 'file') return putFile(db, url, request);
+  return err('Not found', 404);
+}
