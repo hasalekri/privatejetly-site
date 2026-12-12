@@ -41,11 +41,11 @@ html.ar body{direction:rtl}
 .btn.gold{background:var(--gold);color:var(--ink)}.btn.gold:hover{background:#E6CB86}
 .btn.ghost{border-color:var(--line);color:var(--text);background:transparent}.btn.ghost:hover{border-color:var(--gold)}
 .btn.sm{padding:10px 18px;font-size:14px}
-.top .btn{color:var(--ink)}
+.top .links a.btn{color:var(--ink)}.top .links a.btn:hover{color:var(--ink)}
 
 /* hero: the work is the hero */
 .hero{position:relative;overflow:hidden;padding:72px 0 0}
-.hero h1{font:800 clamp(44px,7.2vw,104px)/.94 var(--display);font-stretch:122%;letter-spacing:-.025em;max-width:13ch}
+.hero h1{font:800 clamp(44px,7.2vw,104px)/.94 var(--display);font-stretch:122%;letter-spacing:-.025em;max-width:15.5ch}
 html.ar .hero h1{font-family:'IBM Plex Sans Arabic',sans-serif;font-weight:700;line-height:1.15;font-size:clamp(40px,6vw,84px)}
 .hero .lead{max-width:52ch;color:var(--muted);font-size:19px;margin:26px 0 32px}
 .hero .cta{display:flex;gap:12px;flex-wrap:wrap}

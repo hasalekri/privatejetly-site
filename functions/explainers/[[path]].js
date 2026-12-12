@@ -33,7 +33,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ''}<meta property="og:tit
 <meta name="theme-color" content="#0C1B2E"><link rel="icon" href="/favicon.svg"><link rel="preload" href="/assets/v3/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 
 <link rel="stylesheet" href="/assets/v3/site.css?v=1"></head><body>
-<header class="top"><nav class="wrap" aria-label="Main navigation"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26">Jet<i>Majlis</i></a>
+<header class="top"><nav class="wrap" aria-label="Main navigation"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26"><span>Jet<i>Majlis</i></span></a>
 <div class="links"><a class="hide-s" href="/explainers/">${T('Explainers', 'الشروحات')}</a><a class="hide-s" href="/#studio">${T('Studio', 'الستوديو')}</a><button class="lang" type="button" id="langbtn">العربية</button><a class="btn gold sm" href="/#contact">${T('Start a project', 'ابدأ مشروعك')}</a></div></nav></header>
 <main class="page"><div class="wrap">${body}</div></main>
 <footer><div class="wrap"><p>© 2026 JetMajlis, Bahrain. ${T('Independent. Not affiliated with, or endorsed by, any airline, manufacturer or authority. Editorial content, not operational flight guidance.', 'مستقل، وما له ارتباط أو اعتماد من أي شركة طيران أو مصنّع أو جهة رسمية. محتوى تثقيفي وليس إرشادات طيران تشغيلية.')}</p></div></footer>
