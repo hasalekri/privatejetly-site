@@ -128,6 +128,15 @@ async function azureTts(env, req, m, sub) {
     return json(all.filter(v => !loc || v.Locale.toLowerCase().startsWith(loc)).map(v => ({ name: v.ShortName, locale: v.Locale, gender: v.Gender, styles: v.StyleList || [] })));
   }
   if (m !== 'POST') return err('Not found', 404);
+  if (sub === 'stt') {   // word timings for a take: WAV 16 kHz mono, max 60 s (Azure short-audio API, free tier 5 h/month)
+    const lang = (new URL(req.url).searchParams.get('language') || 'en-US').replace(/[^a-zA-Z-]/g, '');
+    const audio = await req.arrayBuffer();
+    if (!audio.byteLength || audio.byteLength > 4_000_000) return err('wav body required (16 kHz mono, ≤60 s)');
+    const r = await fetch(`https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${lang}&format=detailed&wordLevelTimestamps=true&profanity=raw`,
+      { method: 'POST', body: audio, headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000', Accept: 'application/json' } });
+    if (!r.ok) return err(`Azure ${r.status}: ${(await r.text()).slice(0, 300)}`, 502);
+    return json(await r.json());
+  }
   const b = await req.json().catch(() => ({}));
   const ssml = String(b.ssml || '');
   if (!ssml.startsWith('<speak') || ssml.length > 12000) return err('ssml required (max 12000 chars)');
