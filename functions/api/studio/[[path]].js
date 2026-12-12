@@ -336,6 +336,12 @@ export async function onRequest({ request, env, params }) {
   if (m === 'POST' && a === 'item' && !b) return saveItem(db, await request.json().catch(() => ({})), 0);
   if (m === 'POST' && a === 'item' && Number(b) > 0) return saveItem(db, await request.json().catch(() => ({})), Number(b));
   if (m === 'PUT' && a === 'file') return putFile(db, url, request, env.STUDIO_R2);
+  if (m === 'GET' && a === 'metrics') {   // read-only analytics export for the studio (no secrets)
+    const metrics = (await db.prepare(`SELECT * FROM metrics ORDER BY posted_on DESC LIMIT 3000`).all()).results;
+    const followers = (await db.prepare(`SELECT * FROM followers ORDER BY 1 DESC LIMIT 2000`).all().catch(() => ({ results: [] }))).results;
+    const content = (await db.prepare(`SELECT id, title, stage, hook, format, publish_date, studio FROM content ORDER BY id DESC LIMIT 1000`).all().catch(() => db.prepare(`SELECT id, title, stage, publish_date FROM content ORDER BY id DESC LIMIT 1000`).all())).results;
+    return json({ metrics, followers, content });
+  }
   if (m === 'GET' && a === 'health') {
     const rows = (await db.prepare("SELECT key, value FROM settings WHERE key IN ('instagram_error','ig_username','ig_api','ig_token_at','ig_insights_ok','youtube_error','tiktok_error','sync_at','last_sync','sync_result')").all()).results || [];
     const o = {}; for (const r of rows) o[r.key] = r.value;
