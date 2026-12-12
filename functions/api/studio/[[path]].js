@@ -336,6 +336,12 @@ export async function onRequest({ request, env, params }) {
   if (m === 'POST' && a === 'item' && !b) return saveItem(db, await request.json().catch(() => ({})), 0);
   if (m === 'POST' && a === 'item' && Number(b) > 0) return saveItem(db, await request.json().catch(() => ({})), Number(b));
   if (m === 'PUT' && a === 'file') return putFile(db, url, request, env.STUDIO_R2);
+  if (m === 'GET' && a === 'health') {
+    const rows = (await db.prepare("SELECT key, value FROM settings WHERE key IN ('instagram_error','ig_username','ig_api','ig_token_at','ig_insights_ok','youtube_error','tiktok_error','sync_at','last_sync','sync_result')").all()).results || [];
+    const o = {}; for (const r of rows) o[r.key] = r.value;
+    o.ig_connected = !!(await db.prepare("SELECT 1 FROM settings WHERE key='ig_token' AND value IS NOT NULL AND value != ''").first());
+    return json(o);
+  }
   if (m === 'GET' && a === 'storage') {
     const pc = await db.prepare(`PRAGMA page_count`).first().catch(e => ({ err: String(e) }));
     const ps = await db.prepare(`PRAGMA page_size`).first().catch(e => ({ err: String(e) }));
