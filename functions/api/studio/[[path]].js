@@ -10,6 +10,7 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS studio_chunks (file_id INTEGER NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (file_id, idx))`,
   `CREATE TABLE IF NOT EXISTS studio_plan (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, slot INTEGER NOT NULL, run_at TEXT, title TEXT NOT NULL, format TEXT, angle TEXT, why TEXT, basis TEXT, sources TEXT, status TEXT NOT NULL DEFAULT 'planned', edited INTEGER NOT NULL DEFAULT 0, note TEXT, progress TEXT, content_id INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(day, slot))`,
 ];
+const OUTREACH_DDL = `CREATE TABLE IF NOT EXISTS studio_outreach (id INTEGER PRIMARY KEY AUTOINCREMENT, company_id INTEGER, company TEXT NOT NULL, website TEXT, country TEXT, segment TEXT, contact_email TEXT, contact_name TEXT, contact_role TEXT, contact_source TEXT, angle TEXT, why TEXT, sample_content_id INTEGER, token TEXT, email_subject TEXT, email_body TEXT, status TEXT NOT NULL DEFAULT 'drafting', progress TEXT, sent_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')))`;
 const londonDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 const MEDIA_HOSTS = /^(upload\.wikimedia\.org|images\.pexels\.com|videos\.pexels\.com|cdn\.pixabay\.com|pixabay\.com|live\.staticflickr\.com|farm\d+\.staticflickr\.com|api\.openverse\.org|[a-z0-9-]+\.openverse\.org|images\.nasa\.gov|images-assets\.nasa\.gov|[a-z0-9.-]+\.wikimedia\.org)$/i;
 
@@ -23,7 +24,7 @@ function same(a, b) {
 }
 
 async function ensure(db) {
-  await db.batch(DDL.map(s => db.prepare(s)));
+  await db.batch([...DDL, OUTREACH_DDL].map(s => db.prepare(s)));
   const cols = await db.prepare(`SELECT name FROM pragma_table_info('content')`).all();
   if (!cols.results.some(c => c.name === 'studio')) await db.prepare(`ALTER TABLE content ADD COLUMN studio TEXT`).run();
 }
@@ -114,6 +115,35 @@ async function saveItem(db, b, id) {
   return json({ ok: true, id });
 }
 
+// ---------- Studio sales engine: prospects, sample videos, email drafts (Hasan sends them himself) ----------
+async function outreachKnown(db) {
+  const c = await db.prepare(`SELECT id, name, website, stage, country FROM companies ORDER BY name`).all();
+  const o = await db.prepare(`SELECT id, company, website, status, created_at FROM studio_outreach ORDER BY id DESC LIMIT 200`).all();
+  return json({ crm: c.results, outreach: o.results });
+}
+async function outreachCreate(db, b) {
+  if (!b.company) return err('company required');
+  const dup = await db.prepare(`SELECT id FROM studio_outreach WHERE lower(company) = lower(?)`).bind(STR(b.company, 120)).first();
+  if (dup) return err('Already in outreach', 409);
+  let cid = (await db.prepare(`SELECT id FROM companies WHERE lower(name) = lower(?)`).bind(STR(b.company, 120)).first())?.id;
+  if (!cid) cid = (await db.prepare(`INSERT INTO companies (name, segment, country, city, website, stage, priority, notes) VALUES (?, ?, ?, ?, ?, 'lead', 'high', ?)`)
+    .bind(STR(b.company, 120), STR(b.segment || 'operator', 20), STR(b.country, 60), STR(b.city, 60), STR(b.website, 200), STR('[studio outreach] ' + (b.why || ''), 1000)).run()).meta.last_row_id;
+  const token = [...crypto.getRandomValues(new Uint8Array(9))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const r = await db.prepare(`INSERT INTO studio_outreach (company_id, company, website, country, segment, contact_email, contact_name, contact_role, contact_source, angle, why, token)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(cid, STR(b.company, 120), STR(b.website, 200), STR(b.country, 60), STR(b.segment, 20),
+      STR(b.contact_email, 160), STR(b.contact_name, 120), STR(b.contact_role, 120), STR(b.contact_source, 300), STR(b.angle, 1500), STR(b.why, 1000), token).run();
+  return json({ ok: true, id: r.meta.last_row_id, company_id: cid, token, sample_url: `https://jetmajlis.com/s/${token}` });
+}
+async function outreachUpdate(db, id, b) {
+  const sets = [`updated_at = datetime('now')`], vals = [];
+  for (const [k, n] of [['email_subject', 200], ['email_body', 6000], ['progress', 300], ['angle', 1500], ['contact_email', 160], ['contact_name', 120], ['contact_role', 120], ['contact_source', 300]])
+    if (typeof b[k] === 'string') { sets.push(`${k} = ?`); vals.push(STR(b[k], n)); }
+  if (Number(b.sample_content_id) > 0) { sets.push('sample_content_id = ?'); vals.push(Number(b.sample_content_id)); }
+  if (['drafting', 'ready', 'failed'].includes(b.status)) { sets.push('status = ?'); vals.push(b.status); }
+  await db.prepare(`UPDATE studio_outreach SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
+  return json({ ok: true });
+}
+
 // ---------- Daily plan (planner run writes it ≈09:00 London; Hasan can edit in Ops; producer runs claim slots) ----------
 async function getPlan(db, day) {
   const r = await db.prepare(`SELECT * FROM studio_plan WHERE day = ? ORDER BY slot`).bind(day).all();
@@ -163,8 +193,9 @@ async function drop(db, fid) {
 }
 async function prune(db, incoming = 0) {
   const old = await db.prepare(`SELECT f.id FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.chunks > 0 AND (
-      ((c.stage = 'posted' OR c.ai_note = 'rejected') AND c.updated_at < datetime('now', '-2 days'))
-      OR f.created_at < datetime('now', '-14 days')) LIMIT 100`).all();
+      ((c.stage = 'posted' OR c.ai_note = 'rejected') AND c.updated_at < datetime('now', '-2 days') AND COALESCE(json_extract(c.studio, '$.kind'), '') != 'sample')
+      OR (f.created_at < datetime('now', '-14 days') AND COALESCE(json_extract(c.studio, '$.kind'), '') != 'sample')
+      OR f.created_at < datetime('now', '-45 days')) LIMIT 100`).all();
   for (const f of old.results) await drop(db, f.id);
   let tot = (await db.prepare(`SELECT COALESCE(SUM(size), 0) b FROM studio_files WHERE chunks > 0`).first()).b + incoming;
   if (tot <= CAP) return;
@@ -276,6 +307,9 @@ export async function onRequest({ request, env, params }) {
       ctrl.close(); } });
     return new Response(stream, { headers: { 'Content-Type': f.mime } });
   }
+  if (a === 'outreach' && m === 'GET') return outreachKnown(db);
+  if (a === 'outreach' && m === 'POST' && !b) return outreachCreate(db, await request.json().catch(() => ({})));
+  if (a === 'outreach' && m === 'POST' && Number(b) > 0) return outreachUpdate(db, Number(b), await request.json().catch(() => ({})));
   if (a === 'plan' && m === 'GET') return getPlan(db, url.searchParams.get('day') || londonDay());
   if (a === 'plan' && m === 'PUT') return putPlan(db, await request.json().catch(() => ({})));
   if (a === 'plan' && m === 'POST' && b === 'next') return nextSlot(db, await request.json().catch(() => ({})));
