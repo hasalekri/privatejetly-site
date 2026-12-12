@@ -114,6 +114,30 @@ async function prune(db) {
   for (const f of old.results) await db.batch([db.prepare(`DELETE FROM studio_chunks WHERE file_id = ?`).bind(f.id), db.prepare(`UPDATE studio_files SET chunks = 0 WHERE id = ?`).bind(f.id)]);
 }
 
+/** Azure Speech (free F0 tier). Key and region live as Cloudflare secrets AZURE_SPEECH_KEY / AZURE_SPEECH_REGION.
+ *  GET tts/voices?locale=ar-  → voice list.  POST tts {ssml} → WAV 48 kHz 16-bit mono. */
+async function azureTts(env, req, m, sub) {
+  const key = env.AZURE_SPEECH_KEY, region = (env.AZURE_SPEECH_REGION || '').replace(/[^a-z0-9]/gi, '');
+  if (!key || !region) return err('Azure Speech not set up', 503);
+  const base = `https://${region}.tts.speech.microsoft.com/cognitiveservices`;
+  if (m === 'GET' && sub === 'voices') {
+    const r = await fetch(`${base}/voices/list`, { headers: { 'Ocp-Apim-Subscription-Key': key } });
+    if (!r.ok) return err(`Azure ${r.status}`, 502);
+    const loc = (new URL(req.url).searchParams.get('locale') || '').toLowerCase();
+    const all = await r.json();
+    return json(all.filter(v => !loc || v.Locale.toLowerCase().startsWith(loc)).map(v => ({ name: v.ShortName, locale: v.Locale, gender: v.Gender, styles: v.StyleList || [] })));
+  }
+  if (m !== 'POST') return err('Not found', 404);
+  const b = await req.json().catch(() => ({}));
+  const ssml = String(b.ssml || '');
+  if (!ssml.startsWith('<speak') || ssml.length > 12000) return err('ssml required (max 12000 chars)');
+  const r = await fetch(`${base}/v1`, { method: 'POST', body: ssml, headers: {
+    'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/ssml+xml',
+    'X-Microsoft-OutputFormat': 'riff-48khz-16bit-mono-pcm', 'User-Agent': 'JetMajlisStudio' } });
+  if (!r.ok) return err(`Azure ${r.status}: ${(await r.text()).slice(0, 300)}`, 502);
+  return new Response(r.body, { headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' } });
+}
+
 export async function onRequest({ request, env, params }) {
   const db = env.OPS_DB;
   if (!db) return err('Not configured', 503);
@@ -129,5 +153,6 @@ export async function onRequest({ request, env, params }) {
   if (m === 'POST' && a === 'item' && !b) return saveItem(db, await request.json().catch(() => ({})), 0);
   if (m === 'POST' && a === 'item' && Number(b) > 0) return saveItem(db, await request.json().catch(() => ({})), Number(b));
   if (m === 'PUT' && a === 'file') return putFile(db, url, request);
+  if (a === 'tts') return azureTts(env, request, m, b);
   return err('Not found', 404);
 }
