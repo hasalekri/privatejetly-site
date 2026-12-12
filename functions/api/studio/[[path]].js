@@ -27,6 +27,8 @@ async function ensure(db) {
   await db.batch([...DDL, OUTREACH_DDL].map(s => db.prepare(s)));
   const cols = await db.prepare(`SELECT name FROM pragma_table_info('content')`).all();
   if (!cols.results.some(c => c.name === 'studio')) await db.prepare(`ALTER TABLE content ADD COLUMN studio TEXT`).run();
+  const fc = await db.prepare(`SELECT name FROM pragma_table_info('studio_files')`).all();
+  if (!fc.results.some(c => c.name === 'r2_key')) await db.prepare(`ALTER TABLE studio_files ADD COLUMN r2_key TEXT`).run();
 }
 
 async function brief(db) {
@@ -60,7 +62,7 @@ async function proxy(target) {
   return new Response(r.body, { headers: { 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream', ...(len ? { 'Content-Length': String(len) } : {}) } });
 }
 
-async function putFile(db, url, req) {
+async function putFile(db, url, req, r2) {
   const cid = Number(url.searchParams.get('content_id'));
   const lang = (url.searchParams.get('lang') || '').slice(0, 8);
   const kind = (url.searchParams.get('kind') || 'video').slice(0, 16);
@@ -70,12 +72,22 @@ async function putFile(db, url, req) {
   if (!own) return err('Unknown studio item', 404);
   const buf = new Uint8Array(await req.arrayBuffer());
   if (!buf.length) return err('Empty body');
-  if (buf.length > 90_000_000) return err('Too large', 413);
+  if (buf.length > 95_000_000) return err('Too large (max 95 MB per file)', 413);
   const mime = (req.headers.get('Content-Type') || 'video/mp4').split(';')[0].slice(0, 60);
-  await prune(db, buf.length);
+  if (!r2) await prune(db, buf.length); else await pruneR2(db, r2);
   // Replace any earlier file of this lang/kind.
-  const old = await db.prepare(`SELECT id FROM studio_files WHERE content_id = ? AND lang = ? AND kind = ?`).bind(cid, lang, kind).all();
-  for (const o of old.results) await db.batch([db.prepare(`DELETE FROM studio_chunks WHERE file_id = ?`).bind(o.id), db.prepare(`DELETE FROM studio_files WHERE id = ?`).bind(o.id)]);
+  const old = await db.prepare(`SELECT id, r2_key FROM studio_files WHERE content_id = ? AND lang = ? AND kind = ?`).bind(cid, lang, kind).all();
+  for (const o of old.results) {
+    if (o.r2_key && r2) await r2.delete(o.r2_key).catch(() => {});
+    await db.batch([db.prepare(`DELETE FROM studio_chunks WHERE file_id = ?`).bind(o.id), db.prepare(`DELETE FROM studio_files WHERE id = ?`).bind(o.id)]);
+  }
+  if (r2) {   // big-file storage (R2 free tier, 10 GB) — keeps the 500 MB D1 database small
+    const ins = await db.prepare(`INSERT INTO studio_files (content_id, lang, kind, mime, size, chunks, name) VALUES (?, ?, ?, ?, ?, 0, ?)`).bind(cid, lang, kind, mime, buf.length, name).run();
+    const fid = ins.meta.last_row_id, key = `studio/${cid}/${fid}-${lang}-${kind}`;
+    await r2.put(key, buf, { httpMetadata: { contentType: mime } });
+    await db.prepare(`UPDATE studio_files SET chunks = 1, r2_key = ? WHERE id = ?`).bind(key, fid).run();
+    return json({ ok: true, file_id: fid, size: buf.length, storage: 'r2' });
+  }
   const ins = await db.prepare(`INSERT INTO studio_files (content_id, lang, kind, mime, size, chunks, name) VALUES (?, ?, ?, ?, ?, 0, ?)`).bind(cid, lang, kind, mime, buf.length, name).run();
   const fid = ins.meta.last_row_id;
   const n = Math.ceil(buf.length / CHUNK);
@@ -188,6 +200,15 @@ async function updSlot(db, id, b) {
 /** Keep the shared D1 database small (Workers Free: 500 MB max). Video bytes only; rows, scripts and captions stay.
  *  1) posted / "not good" items: drop after 2 days  2) everything: drop after 14 days  3) hard cap: 350 MB total. */
 const CAP = 350_000_000;
+async function pruneR2(db, r2) {   // R2: posted/rejected after 7 days, everything after 45 days, 9 GB cap
+  const old = await db.prepare(`SELECT f.id, f.r2_key FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.r2_key IS NOT NULL AND f.chunks > 0 AND (
+    ((c.stage = 'posted' OR c.ai_note = 'rejected') AND c.updated_at < datetime('now', '-7 days')) OR f.created_at < datetime('now', '-45 days')) LIMIT 100`).all();
+  for (const f of old.results) { await r2.delete(f.r2_key).catch(() => {}); await db.prepare(`UPDATE studio_files SET chunks = 0 WHERE id = ?`).bind(f.id).run(); }
+  let tot = (await db.prepare(`SELECT COALESCE(SUM(size), 0) b FROM studio_files WHERE chunks > 0 AND r2_key IS NOT NULL`).first()).b;
+  if (tot <= 9e9) return;
+  const all = await db.prepare(`SELECT id, r2_key, size FROM studio_files WHERE chunks > 0 AND r2_key IS NOT NULL ORDER BY created_at LIMIT 200`).all();
+  for (const f of all.results) { if (tot <= 9e9) break; await r2.delete(f.r2_key).catch(() => {}); await db.prepare(`UPDATE studio_files SET chunks = 0 WHERE id = ?`).bind(f.id).run(); tot -= f.size; }
+}
 async function drop(db, fid) {
   await db.batch([db.prepare(`DELETE FROM studio_chunks WHERE file_id = ?`).bind(fid), db.prepare(`UPDATE studio_files SET chunks = 0 WHERE id = ?`).bind(fid)]);
 }
@@ -195,12 +216,12 @@ async function prune(db, incoming = 0) {
   const old = await db.prepare(`SELECT f.id FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.chunks > 0 AND (
       ((c.stage = 'posted' OR c.ai_note = 'rejected') AND c.updated_at < datetime('now', '-2 days') AND COALESCE(json_extract(c.studio, '$.kind'), '') != 'sample')
       OR (f.created_at < datetime('now', '-14 days') AND COALESCE(json_extract(c.studio, '$.kind'), '') != 'sample')
-      OR f.created_at < datetime('now', '-45 days')) LIMIT 100`).all();
+      OR f.created_at < datetime('now', '-45 days')) AND f.r2_key IS NULL LIMIT 100`).all();
   for (const f of old.results) await drop(db, f.id);
-  let tot = (await db.prepare(`SELECT COALESCE(SUM(size), 0) b FROM studio_files WHERE chunks > 0`).first()).b + incoming;
+  let tot = (await db.prepare(`SELECT COALESCE(SUM(size), 0) b FROM studio_files WHERE chunks > 0 AND r2_key IS NULL`).first()).b + incoming;
   if (tot <= CAP) return;
   // over the cap: posted/rejected first, then oldest
-  const all = await db.prepare(`SELECT f.id, f.size FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.chunks > 0
+  const all = await db.prepare(`SELECT f.id, f.size FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.chunks > 0 AND f.r2_key IS NULL
     ORDER BY CASE WHEN c.stage = 'posted' OR c.ai_note = 'rejected' THEN 0 ELSE 1 END, f.created_at LIMIT 200`).all();
   for (const f of all.results) { if (tot <= CAP) break; await drop(db, f.id); tot -= f.size; }
 }
@@ -283,12 +304,13 @@ export async function onRequest({ request, env, params }) {
   if (m === 'GET' && a === 'fetch') return proxy(url.searchParams.get('url') || '');
   if (m === 'POST' && a === 'item' && !b) return saveItem(db, await request.json().catch(() => ({})), 0);
   if (m === 'POST' && a === 'item' && Number(b) > 0) return saveItem(db, await request.json().catch(() => ({})), Number(b));
-  if (m === 'PUT' && a === 'file') return putFile(db, url, request);
+  if (m === 'PUT' && a === 'file') return putFile(db, url, request, env.STUDIO_R2);
   if (m === 'GET' && a === 'storage') {
     const pc = await db.prepare(`PRAGMA page_count`).first().catch(e => ({ err: String(e) }));
     const ps = await db.prepare(`PRAGMA page_size`).first().catch(e => ({ err: String(e) }));
     const v = await db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(size),0) bytes FROM studio_files WHERE chunks > 0`).first();
-    return json({ page_count: pc, page_size: ps, videos: v });
+    const r2 = await db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(size),0) bytes FROM studio_files WHERE chunks > 0 AND r2_key IS NOT NULL`).first();
+    return json({ r2_bound: !!env.STUDIO_R2, d1_videos: v, r2_videos: r2 });
   }
   if (m === 'GET' && a === 'files') {   // finished items + their files (for re-touching a delivered video)
     const r = await db.prepare(`SELECT c.id, c.title, c.stage, c.ai_note, c.created_at, f.id file_id, f.lang, f.size, f.name FROM content c
@@ -297,8 +319,9 @@ export async function onRequest({ request, env, params }) {
     return json(r.results);
   }
   if (m === 'GET' && a === 'file' && Number(b) > 0) {
-    const f = await db.prepare(`SELECT id, mime, chunks FROM studio_files WHERE id = ?`).bind(Number(b)).first();
+    const f = await db.prepare(`SELECT id, mime, chunks, r2_key FROM studio_files WHERE id = ?`).bind(Number(b)).first();
     if (!f || !f.chunks) return err('Not found', 404);
+    if (f.r2_key) { const o = env.STUDIO_R2 && await env.STUDIO_R2.get(f.r2_key); return o ? new Response(o.body, { headers: { 'Content-Type': f.mime } }) : err('Not found', 404); }
     const stream = new ReadableStream({ async start(ctrl) {
       for (let i = 0; i < f.chunks; i++) {
         const row = await db.prepare(`SELECT data FROM studio_chunks WHERE file_id = ? AND idx = ?`).bind(f.id, i).first();

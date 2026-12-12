@@ -7,8 +7,24 @@ async function fileFor(db, token) {
   if (!/^[a-f0-9]{18}$/.test(token || '')) return null;
   const o = await db.prepare(`SELECT o.company, o.sample_content_id, c.title FROM studio_outreach o LEFT JOIN content c ON c.id = o.sample_content_id WHERE o.token = ?`).bind(token).first();
   if (!o || !o.sample_content_id) return o ? { o } : null;
-  const f = await db.prepare(`SELECT id, mime, size, chunks FROM studio_files WHERE content_id = ? AND kind = 'video' AND chunks > 0 ORDER BY CASE lang WHEN 'en' THEN 0 ELSE 1 END LIMIT 1`).bind(o.sample_content_id).first();
+  const f = await db.prepare(`SELECT id, mime, size, chunks, r2_key FROM studio_files WHERE content_id = ? AND kind = 'video' AND chunks > 0 ORDER BY CASE lang WHEN 'en' THEN 0 ELSE 1 END LIMIT 1`).bind(o.sample_content_id).first();
   return { o, f };
+}
+
+async function r2stream(r2, f, req) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec((req.headers.get('Range') || '').trim());
+  let range;
+  if (m) range = m[1] === '' ? { suffix: Number(m[2]) } : { offset: Number(m[1]), ...(m[2] !== '' ? { length: Number(m[2]) - Number(m[1]) + 1 } : {}) };
+  const o = r2 && await r2.get(f.r2_key, range ? { range } : {});
+  if (!o) return new Response('Not found', { status: 404 });
+  const h = { 'Content-Type': f.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=3600', 'X-Robots-Tag': 'noindex' };
+  if (range && o.range) {
+    const off = o.range.offset ?? (f.size - o.range.suffix), len = o.range.length ?? (f.size - off);
+    h['Content-Range'] = `bytes ${off}-${off + len - 1}/${f.size}`; h['Content-Length'] = String(len);
+    return new Response(o.body, { status: 206, headers: h });
+  }
+  h['Content-Length'] = String(f.size);
+  return new Response(o.body, { headers: h });
 }
 
 async function stream(db, f, req) {
@@ -42,7 +58,7 @@ export async function onRequest({ request, env, params }) {
   const r = db ? await fileFor(db, token).catch(() => null) : null;
   if (parts[1] === 'video.mp4') {
     if (!r?.f) return new Response('Not found', { status: 404 });
-    return stream(db, r.f, request);
+    return r.f.r2_key ? r2stream(env.STUDIO_R2, r.f, request) : stream(db, r.f, request);
   }
   if (!r) return new Response('Not found', { status: 404, headers: { 'X-Robots-Tag': 'noindex' } });
   const company = esc(r.o.company);
