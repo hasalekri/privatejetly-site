@@ -147,6 +147,37 @@ async function azureTts(env, req, m, sub) {
   return new Response(r.body, { headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' } });
 }
 
+/** Google Gemini TTS (free AI Studio key, secret GEMINI_API_KEY). GET tts/gemini → models; POST {text, voice, style, model} → WAV 24 kHz. */
+async function geminiTts(env, req, m, url) {
+  const key = env.GEMINI_API_KEY;
+  if (!key) return err('Gemini not set up', 503);
+  const base = 'https://generativelanguage.googleapis.com/v1beta';
+  if (m === 'GET') {
+    const r = await fetch(`${base}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
+    const j = await r.json();
+    return json((j.models || []).filter(x => /tts/i.test(x.name)).map(x => x.name));
+  }
+  const b = await req.json().catch(() => ({}));
+  const text = String(b.text || '').slice(0, 6000);
+  if (!text) return err('text required');
+  const model = String(b.model || 'gemini-2.5-flash-preview-tts').replace(/^models\//, '').replace(/[^\w.-]/g, '');
+  const prompt = b.style ? `${String(b.style).slice(0, 1500)}\n\n${text}` : text;
+  const r = await fetch(`${base}/models/${model}:generateContent`, { method: 'POST',
+    headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: String(b.voice || 'Charon').replace(/\W/g, '') } } } } }) });
+  if (!r.ok) return err(`Gemini ${r.status}: ${(await r.text()).slice(0, 400)}`, r.status === 429 ? 429 : 502);
+  const j = await r.json();
+  const b64 = j?.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+  if (!b64) return err('No audio returned', 502);
+  const pcm = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const hdr = new DataView(new ArrayBuffer(44)); const sr = 24000;
+  [[0, 'RIFF'], [8, 'WAVE'], [12, 'fmt '], [36, 'data']].forEach(([o, s]) => [...s].forEach((ch, i) => hdr.setUint8(o + i, ch.charCodeAt(0))));
+  hdr.setUint32(4, 36 + pcm.length, true); hdr.setUint32(16, 16, true); hdr.setUint16(20, 1, true); hdr.setUint16(22, 1, true);
+  hdr.setUint32(24, sr, true); hdr.setUint32(28, sr * 2, true); hdr.setUint16(32, 2, true); hdr.setUint16(34, 16, true); hdr.setUint32(40, pcm.length, true);
+  return new Response(new Blob([hdr, pcm]), { headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' } });
+}
+
 export async function onRequest({ request, env, params }) {
   const db = env.OPS_DB;
   if (!db) return err('Not configured', 503);
@@ -162,6 +193,7 @@ export async function onRequest({ request, env, params }) {
   if (m === 'POST' && a === 'item' && !b) return saveItem(db, await request.json().catch(() => ({})), 0);
   if (m === 'POST' && a === 'item' && Number(b) > 0) return saveItem(db, await request.json().catch(() => ({})), Number(b));
   if (m === 'PUT' && a === 'file') return putFile(db, url, request);
+  if (a === 'tts' && b === 'gemini') return geminiTts(env, request, m, url);
   if (a === 'tts') return azureTts(env, request, m, b);
   return err('Not found', 404);
 }
