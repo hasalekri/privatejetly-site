@@ -2,6 +2,7 @@
 // Guarded by a long random key kept in Ops settings (studio_key) and in the private studio repo.
 // Every route needs header X-Studio-Key. Nothing here is linked from the public site.
 import { searchFootage } from '../../_lib/footage.js';
+import { autoMarkPosted } from '../../_lib/automark.js';
 
 const CHUNK = 1_000_000;
 const DDL = [
@@ -329,7 +330,7 @@ export async function onRequest({ request, env, params }) {
   const url = new URL(request.url);
   const [a, b] = Array.isArray(params.path) ? params.path : [params.path].filter(Boolean);
   const m = request.method;
-  if (m === 'GET' && a === 'brief') return json(await brief(db));
+  if (m === 'GET' && a === 'brief') { await autoMarkPosted(db).catch(() => null); return json(await brief(db)); }
   if (m === 'GET' && a === 'footage') { const r = await searchFootage(url.searchParams, {}); return json(r.data, r.status); }
   if (m === 'GET' && a === 'fetch') return proxy(url.searchParams.get('url') || '');
   if (m === 'POST' && a === 'item' && !b) return saveItem(db, await request.json().catch(() => ({})), 0);
@@ -378,6 +379,7 @@ export async function onRequest({ request, env, params }) {
   }
   if (a === 'plan' && m === 'GET') return getPlan(db, url.searchParams.get('day') || londonDay());
   if (a === 'plan' && m === 'PUT') return putPlan(db, await request.json().catch(() => ({})));
+  if (a === 'plan' && m === 'POST' && b === 'next') await autoMarkPosted(db).catch(() => null);
   if (a === 'plan' && m === 'POST' && b === 'next') return nextSlot(db, await request.json().catch(() => ({})));
   if (a === 'plan' && m === 'POST' && Number(b) > 0) return updSlot(db, Number(b), await request.json().catch(() => ({})));
   if (a === 'tts' && b === 'gemini') return geminiTts(env, request, m, url);
