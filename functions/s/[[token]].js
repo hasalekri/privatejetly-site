@@ -36,11 +36,12 @@ async function stream(db, f, req) {
     if (start > end || start >= f.size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${f.size}` } });
     status = 206;
   }
+  if (status === 206 && end - start + 1 > 8 * CHUNK) end = start + 8 * CHUNK - 1;   // D1: ~50 queries per request
   const first = Math.floor(start / CHUNK), last = Math.floor(end / CHUNK);
   const body = new ReadableStream({ async start(ctrl) {
     for (let i = first; i <= last; i++) {
       const row = await db.prepare(`SELECT data FROM studio_chunks WHERE file_id = ? AND idx = ?`).bind(f.id, i).first();
-      if (!row) break;
+      if (!row) { ctrl.error(new Error('missing chunk')); return; }
       let buf = row.data instanceof ArrayBuffer ? new Uint8Array(row.data) : new Uint8Array(row.data);
       const off = i * CHUNK; buf = buf.subarray(Math.max(0, start - off), Math.min(buf.length, end - off + 1));
       ctrl.enqueue(buf);
