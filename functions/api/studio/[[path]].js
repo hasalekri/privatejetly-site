@@ -224,6 +224,7 @@ async function updSlot(db, id, b) {
   for (const [k, n] of [['progress', 300], ['title', 200], ['angle', 1500], ['why', 800], ['format', 80]]) if (typeof b[k] === 'string') { sets.push(`${k} = ?`); vals.push(STR(b[k], n)); }
   if (['making', 'ready', 'failed', 'planned'].includes(b.status)) { sets.push('status = ?'); vals.push(b.status); }
   if (Number(b.content_id) > 0) { sets.push('content_id = ?'); vals.push(Number(b.content_id)); }
+  if (b.edited === 1) sets.push('edited = 1');   // a re-plan Hasan asked for: protect it from the next planner run
   await db.prepare(`UPDATE studio_plan SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
   return json({ ok: true });
 }
