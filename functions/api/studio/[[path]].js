@@ -49,8 +49,11 @@ async function brief(db) {
   ]);
   const ideas = await db.prepare(`SELECT lane, title, status, reason, updated_at FROM studio_ideas WHERE status IN ('pool', 'queued')
      OR (status = 'rejected' AND updated_at > datetime('now', '-60 days')) ORDER BY updated_at DESC LIMIT 200`).all().catch(() => ({ results: [] }));
+  const dir = await db.prepare(`SELECT value FROM settings WHERE key = 'studio_directives'`).first().catch(() => null);
+  let directives = []; try { directives = JSON.parse(dir?.value || '[]'); } catch { directives = []; }
   return {
     generated_at: new Date().toISOString(),
+    consultant_directives: directives,   // Hasan sent these from the Consultant: apply them to planning and production
     idea_decks: ideas.results.filter(i => i.status !== 'rejected'),
     rejected_ideas: ideas.results.filter(i => i.status === 'rejected'),   // Hasan said no (with reason) — learn from these
     posts: posts.results, followers: followers.results, recent_titles: recent.results,
