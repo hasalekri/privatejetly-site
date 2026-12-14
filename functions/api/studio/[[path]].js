@@ -76,7 +76,7 @@ async function putFile(db, url, req, r2) {
   const lang = (url.searchParams.get('lang') || '').slice(0, 8);
   const kind = (url.searchParams.get('kind') || 'video').slice(0, 16);
   const name = (url.searchParams.get('name') || '').replace(/[^\w .()-]/g, '').slice(0, 120) || null;
-  if (!Number.isInteger(cid) || cid <= 0 || !['en', 'ar'].includes(lang)) return err('content_id and lang (en|ar) required');
+  if (!Number.isInteger(cid) || cid <= 0 || !(['en', 'ar'].includes(lang) || (kind === 'timeline' && /^t[1-9]$/.test(lang)))) return err('content_id and lang (en|ar; t1-t9 for timeline sheets) required');
   const own = await db.prepare(`SELECT id FROM content WHERE id = ? AND studio IS NOT NULL`).bind(cid).first();
   if (!own) return err('Unknown studio item', 404);
   const buf = new Uint8Array(await req.arrayBuffer());
@@ -233,22 +233,23 @@ async function updSlot(db, id, b) {
 }
 
 /** Keep the shared D1 database small (Workers Free: 500 MB max). Video bytes only; rows, scripts and captions stay.
+ *  Analysis files (sheet, timeline, dossier: a few hundred KB per Reel) are NEVER pruned: the ops Consultant reviews posted Reels from them.
  *  1) posted / "not good" items: drop after 2 days  2) everything: drop after 14 days  3) hard cap: 350 MB total. */
 const CAP = 350_000_000;
 async function pruneR2(db, r2) {   // R2: posted/rejected after 7 days, everything after 45 days, 9 GB cap
-  const old = await db.prepare(`SELECT f.id, f.r2_key FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.r2_key IS NOT NULL AND f.chunks > 0 AND (
+  const old = await db.prepare(`SELECT f.id, f.r2_key FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.r2_key IS NOT NULL AND f.chunks > 0 AND f.kind NOT IN ('sheet','timeline','dossier') AND (
     ((c.stage = 'posted' OR c.ai_note = 'rejected') AND c.updated_at < datetime('now', '-7 days')) OR f.created_at < datetime('now', '-45 days')) LIMIT 100`).all();
   for (const f of old.results) { await r2.delete(f.r2_key).catch(() => {}); await db.prepare(`UPDATE studio_files SET chunks = 0 WHERE id = ?`).bind(f.id).run(); }
   let tot = (await db.prepare(`SELECT COALESCE(SUM(size), 0) b FROM studio_files WHERE chunks > 0 AND r2_key IS NOT NULL`).first()).b;
   if (tot <= 9e9) return;
-  const all = await db.prepare(`SELECT id, r2_key, size FROM studio_files WHERE chunks > 0 AND r2_key IS NOT NULL ORDER BY created_at LIMIT 200`).all();
+  const all = await db.prepare(`SELECT id, r2_key, size FROM studio_files WHERE chunks > 0 AND r2_key IS NOT NULL AND kind NOT IN ('sheet','timeline','dossier') ORDER BY created_at LIMIT 200`).all();
   for (const f of all.results) { if (tot <= 9e9) break; await r2.delete(f.r2_key).catch(() => {}); await db.prepare(`UPDATE studio_files SET chunks = 0 WHERE id = ?`).bind(f.id).run(); tot -= f.size; }
 }
 async function drop(db, fid) {
   await db.batch([db.prepare(`DELETE FROM studio_chunks WHERE file_id = ?`).bind(fid), db.prepare(`UPDATE studio_files SET chunks = 0 WHERE id = ?`).bind(fid)]);
 }
 async function prune(db, incoming = 0) {
-  const old = await db.prepare(`SELECT f.id FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.chunks > 0 AND (
+  const old = await db.prepare(`SELECT f.id FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.chunks > 0 AND f.kind NOT IN ('sheet','timeline','dossier') AND (
       ((c.stage = 'posted' OR c.ai_note = 'rejected') AND c.updated_at < datetime('now', '-2 days') AND COALESCE(json_extract(c.studio, '$.kind'), '') != 'sample')
       OR (f.created_at < datetime('now', '-14 days') AND COALESCE(json_extract(c.studio, '$.kind'), '') != 'sample')
       OR f.created_at < datetime('now', '-45 days')) AND f.r2_key IS NULL LIMIT 100`).all();
@@ -256,7 +257,7 @@ async function prune(db, incoming = 0) {
   let tot = (await db.prepare(`SELECT COALESCE(SUM(size), 0) b FROM studio_files WHERE chunks > 0 AND r2_key IS NULL`).first()).b + incoming;
   if (tot <= CAP) return;
   // over the cap: posted/rejected first, then oldest
-  const all = await db.prepare(`SELECT f.id, f.size FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.chunks > 0 AND f.r2_key IS NULL
+  const all = await db.prepare(`SELECT f.id, f.size FROM studio_files f JOIN content c ON c.id = f.content_id WHERE f.chunks > 0 AND f.kind NOT IN ('sheet','timeline','dossier') AND f.r2_key IS NULL
     ORDER BY CASE WHEN c.stage = 'posted' OR c.ai_note = 'rejected' THEN 0 ELSE 1 END, f.created_at LIMIT 200`).all();
   for (const f of all.results) { if (tot <= CAP) break; await drop(db, f.id); tot -= f.size; }
 }
