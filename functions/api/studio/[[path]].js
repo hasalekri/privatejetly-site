@@ -304,12 +304,10 @@ async function geminiTts(env, req, m, url) {
   const text = String(b.text || '').slice(0, 6000);
   if (!text) return err('text required');
   const model = String(b.model || 'gemini-2.5-flash-preview-tts').replace(/^models\//, '').replace(/[^\w.-]/g, '');
-  // The voice direction goes in systemInstruction: put inside the prompt, newer TTS models read it aloud.
-  const sys_ = b.style ? { systemInstruction: { parts: [{ text: String(b.style).slice(0, 1500) }] } } : {};
-  const prompt = text;
+  const prompt = b.style ? `${String(b.style).slice(0, 1500)}\n\n${text}` : text;
   const r = await fetch(`${base}/models/${model}:generateContent`, { method: 'POST',
     headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...sys_, contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['AUDIO'],
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['AUDIO'],
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: String(b.voice || 'Charon').replace(/\W/g, '') } } } } }) });
   if (!r.ok) return err(`Gemini ${r.status}: ${(await r.text()).slice(0, 400)}`, r.status === 429 ? 429 : 502);
   const j = await r.json();
