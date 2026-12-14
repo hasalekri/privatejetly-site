@@ -336,14 +336,15 @@ export async function onRequest({ request, env, params }) {
   const [a, b] = Array.isArray(params.path) ? params.path : [params.path].filter(Boolean);
   const m = request.method;
   if (m === 'POST' && a === 'directive') {   // add a Consultant directive (same list the ops Consultant writes; max 20)
-    const b = await req.json().catch(() => ({}));
-    const text = String(b.text || '').trim().slice(0, 1500);
+    const body = await request.json().catch(() => ({}));
+    const text = String(body.text || '').trim().slice(0, 1500);
     if (!text) return err('text required');
     const row = await db.prepare(`SELECT value FROM settings WHERE key = 'studio_directives'`).first().catch(() => null);
     let list = []; try { list = JSON.parse(row?.value || '[]'); } catch { list = []; }
-    const d = { id: crypto.randomUUID().slice(0, 8), text, at: new Date().toISOString(), by: String(b.by || 'hasan').slice(0, 40) };
-    list = [d, ...list].slice(0, 20);
-    await db.prepare(`INSERT INTO settings (key, value) VALUES ('studio_directives', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(JSON.stringify(list)).run();
+    const d = { id: Date.now(), text, at: new Date().toISOString(), by: String(body.by || 'hasan').slice(0, 40) };
+    list = [...list, d].slice(-20);
+    await db.prepare(`INSERT INTO settings (key, value, updated_at) VALUES ('studio_directives', ?, datetime('now'))
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).bind(JSON.stringify(list)).run();
     return json({ ok: true, directive: d, count: list.length });
   }
   if (m === 'GET' && a === 'brief') { await autoMarkPosted(db).catch(() => null); return json(await brief(db)); }
