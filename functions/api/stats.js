@@ -11,7 +11,8 @@ export async function onRequestGet({ env }) {
     const v = await db.prepare(`SELECT COALESCE(SUM(views),0) v, COUNT(*) n FROM metrics`).first();
     const v30 = await db.prepare(`SELECT COALESCE(SUM(views),0) v FROM metrics WHERE posted_on >= date('now','-30 day')`).first();
     const top = (await db.prepare(`SELECT platform, post_title, post_url, views FROM metrics WHERE post_url IS NOT NULL ORDER BY views DESC LIMIT 8`).all()).results;
-    return new Response(JSON.stringify({ ok: true, followers, followers_total: total, views_total: v.v, posts: v.n, views_30d: v30.v, top, updated: new Date().toISOString() }), { headers });
+    const all = (await db.prepare(`SELECT platform, post_title, views FROM metrics ORDER BY views DESC LIMIT 150`).all()).results;
+    return new Response(JSON.stringify({ ok: true, followers, followers_total: total, views_total: v.v, posts: v.n, views_30d: v30.v, top, all, updated: new Date().toISOString() }), { headers });
   } catch (e) {
     return new Response(JSON.stringify({ ok: false }), { status: 500, headers });
   }
