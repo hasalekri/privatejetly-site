@@ -1,6 +1,6 @@
 // JetMajlis home: live numbers, the video strip (muted until tapped) and latest explainers.
 (() => {
-  const ar = () => document.documentElement.classList.contains('ar');
+  const ar = () => false;   // English only
   const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const PL = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };

@@ -5,7 +5,7 @@
   const back = root.querySelector('.fp-back'), next = root.querySelector('.fp-next'), send = root.querySelector('.fp-send');
   const err = root.querySelector('.fp-err'), count = root.querySelector('.fp-count b'), wps = [...root.querySelectorAll('.wp')], legs = [...root.querySelectorAll('.leg')];
   const opened = Date.now(); let at = 0;
-  const ar = () => document.documentElement.classList.contains('ar');
+  const ar = () => false;   // English only
   const msg = (en, a) => ar() ? a : en;
 
   function show(i) {
