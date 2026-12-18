@@ -6,7 +6,7 @@ const DDL = `CREATE TABLE IF NOT EXISTS inbox_messages (
   subject TEXT, snippet TEXT, body TEXT, received_at TEXT NOT NULL DEFAULT (datetime('now')), company_id INTEGER,
   read INTEGER NOT NULL DEFAULT 0, archived INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')))`;
 
-const SERVICES = { single: 'Single explainer', bilingual: 'Bilingual explainer', launch: 'Launch pack', monthly: 'Monthly series', unsure: 'Not sure yet' };
+const SERVICES = { single: 'A video for their brand', bilingual: 'Sponsor a JetMajlis video', launch: 'A launch or campaign', monthly: 'Something else', unsure: 'Just a question' };
 const LANGS = { ar: 'Gulf Arabic', en: 'English', both: 'Arabic + English' };
 const WHEN = { asap: 'As soon as possible', '2w': 'Within 2 weeks', month: 'This month', flex: 'Flexible' };
 const BUDGET = { s: 'Under $500', m: '$500–1,500', l: '$1,500–5,000', xl: '$5,000+', unsure: 'Not sure yet' };
