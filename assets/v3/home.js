@@ -29,6 +29,12 @@
       const f = s.followers_total.toLocaleString('en-US'), v = fmt(s.views_total);
       live.innerHTML = `<span class="t-en"><b>${f}</b> people follow JetMajlis, and our explainers have been watched <b>${v}</b> times.</span><span class="t-ar"><b>${f}</b> يتابعون جت مجلس، وشروحاتنا انشافت <b>${v}</b> مرة.</span>`;
     }
+    // Tile and card counts: the best-performing post whose title matches the tile.
+    document.querySelectorAll('[data-match]').forEach(el => {
+      let re; try { re = new RegExp(el.dataset.match, 'i'); } catch (e) { return; }
+      const best = Math.max(0, ...(s.all || []).filter(p => re.test(p.post_title || '')).map(p => p.views));
+      if (best >= 1000) el.textContent = fmt(best) + (el.dataset.suffix || '');
+    });
     const top = (s.top || []).filter(t => t.post_url).slice(0, 6);
     if (top.length) document.getElementById('charts').innerHTML = top.map(t =>
       `<li><span class="v">${fmt(t.views)}</span><a href="${esc(t.post_url)}" target="_blank" rel="noopener" dir="auto">${esc(String(t.post_title || '').replace(/\s*\((EN|AR)[^)]*\)\s*$/, ''))}</a><span class="p">${PL[t.platform] || ''}</span></li>`).join('');
