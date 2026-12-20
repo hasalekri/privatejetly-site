@@ -29,11 +29,12 @@
       const f = s.followers_total.toLocaleString('en-US'), v = fmt(s.views_total);
       live.innerHTML = `<b>${f}</b> people follow JetMajlis, and our explainers have been watched <b>${v}</b> times.`;
     }
-    // Tile and card counts: the best-performing post whose title matches the tile.
+    // Tile and card counts: every post of that video (matched on its title or caption), all platforms added together.
     document.querySelectorAll('[data-match]').forEach(el => {
       let re; try { re = new RegExp(el.dataset.match, 'i'); } catch (e) { return; }
-      const best = Math.max(0, ...(s.all || []).filter(p => re.test(p.post_title || '')).map(p => p.views));
-      if (best >= 1000) el.textContent = fmt(best) + (el.dataset.suffix || '');
+      // one video is posted on several platforms: add them up
+      const sum = (s.all || []).filter(p => re.test(p.post_title || '')).reduce((n, p) => n + (p.views || 0), 0);
+      if (sum >= 1000) el.textContent = fmt(sum) + (el.dataset.suffix || '');
     });
     const top = (s.top || []).filter(t => t.post_url).slice(0, 6);
     if (top.length) document.getElementById('charts').innerHTML = top.map(t =>
