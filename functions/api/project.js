@@ -23,7 +23,7 @@ export async function onRequest({ request, env }) {
   if (Number(d.t) > 0 && Number(d.t) < 4000) return json({ error: 'Please take a moment and try again.' }, 429);
 
   const f = {
-    service: SERVICES[d.service] || null, lang: LANGS[d.lang] || null, when: WHEN[d.when] || null, budget: BUDGET[d.budget] || null,
+    service: SERVICES[d.service] || 'Message', lang: LANGS[d.lang] || null, when: WHEN[d.when] || null, budget: BUDGET[d.budget] || null,
     name: clean(d.name, 120), company: clean(d.company, 160), email: clean(d.email, 200).toLowerCase(), phone: clean(d.phone, 60),
     brief: clean(d.brief, 4000), lang_ui: d.ui === 'ar' ? 'ar' : 'en',
   };
@@ -45,14 +45,14 @@ export async function onRequest({ request, env }) {
   if ((recent?.mine || 0) >= 3 || (recent?.burst || 0) >= 20) return json({ error: 'We already have your request. We will be in touch soon.' }, 429);
 
   const ref = 'JM-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().padStart(6, '0').slice(-6);
-  const subject = `Project request: ${f.service}${f.company ? ' — ' + f.company : ''}`;
+  const subject = f.service === 'Message' ? `Website message from ${f.name}${f.company ? ' — ' + f.company : ''}` : `Project request: ${f.service}${f.company ? ' — ' + f.company : ''}`;
   const body = [
     `New project request from jetmajlis.com (${ref})`, '',
     `Name: ${f.name}`, (f.company ? `Company: ${f.company}` : null), `Email: ${f.email}`, (f.phone ? `Phone / WhatsApp: ${f.phone}` : null), '',
-    `Wants: ${f.service}`, (f.lang ? `Language: ${f.lang}` : null), (f.when ? `Timeline: ${f.when}` : null), (f.budget ? `Budget: ${f.budget}` : null),
-    `Form language: ${f.lang_ui === 'ar' ? 'Arabic' : 'English'}`, '', 'What they want explained:', f.brief,
+    (f.service === 'Message' ? null : `Wants: ${f.service}`), (f.lang ? `Language: ${f.lang}` : null), (f.when ? `Timeline: ${f.when}` : null), (f.budget ? `Budget: ${f.budget}` : null),
+    `Form language: ${f.lang_ui === 'ar' ? 'Arabic' : 'English'}`, '', 'Message:', f.brief,
   ].filter(x => typeof x === 'string').join('\n');
-  const snippet = `${f.service}${f.when ? ' · ' + f.when : ''} — ${f.brief}`.slice(0, 220);
+  const snippet = (f.service === 'Message' ? f.brief : `${f.service}${f.when ? ' · ' + f.when : ''} — ${f.brief}`).slice(0, 220);
 
   await db.prepare(`INSERT INTO inbox_messages (channel, message_id, from_addr, from_name, to_addr, subject, snippet, body)
     VALUES ('website', ?, ?, ?, 'jetmajlis.com form', ?, ?, ?)`)

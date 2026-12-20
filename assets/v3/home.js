@@ -27,7 +27,7 @@
     const live = document.getElementById('live');
     if (s.followers_total && s.views_total) {
       const f = s.followers_total.toLocaleString('en-US'), v = fmt(s.views_total);
-      live.innerHTML = `<span class="t-en"><b>${f}</b> people follow JetMajlis, and our explainers have been watched <b>${v}</b> times.</span><span class="t-ar"><b>${f}</b> يتابعون جت مجلس، وشروحاتنا انشافت <b>${v}</b> مرة.</span>`;
+      live.innerHTML = `<b>${f}</b> people follow JetMajlis, and our explainers have been watched <b>${v}</b> times.`;
     }
     // Tile and card counts: the best-performing post whose title matches the tile.
     document.querySelectorAll('[data-match]').forEach(el => {
