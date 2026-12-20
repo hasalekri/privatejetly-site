@@ -120,7 +120,7 @@ html.ar .flap.txt{font-family:var(--arabic);text-transform:none;letter-spacing:0
 .vids{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .vid{background:linear-gradient(180deg,#101b2e,#0b1322);border:1px solid var(--line);border-radius:18px;overflow:hidden;transition:border-color .2s,transform .2s}
 .vid:hover{border-color:rgba(217,185,106,.5);transform:translateY(-3px)}
-.vid video{width:100%;aspect-ratio:9/16;object-fit:cover;background:#000}
+.vid video,.vid img{width:100%;aspect-ratio:9/16;object-fit:cover;background:#000}
 .vid .meta{padding:16px 18px 18px;border-top:1px dashed var(--line2);position:relative}
 .vid .meta::before,.vid .meta::after{content:"";position:absolute;top:-9px;width:18px;height:18px;border-radius:50%;background:var(--bg)}
 .vid .meta::before{left:-9px}.vid .meta::after{right:-9px}

@@ -50,7 +50,6 @@ body.v4 .top .links a.btn{color:#1A1206}
 .v4 .latest .sec-h p{color:var(--muted);max-width:46ch}
 .v4 .strip{padding:28px 28px 84px;gap:18px}
 .v4 .tile{margin-top:0;background:var(--navy);border-radius:18px;box-shadow:0 0 0 1px var(--line);flex-basis:clamp(210px,21vw,280px);transition:transform .25s ease,box-shadow .25s ease}
-.v4 .tile:hover{transform:translateY(-4px);box-shadow:0 0 0 1px rgba(246,169,74,.55),0 18px 50px rgba(246,169,74,.12)}
 .v4 .tile[aria-pressed="true"]{outline:0;box-shadow:0 0 0 2px var(--amber)}
 .v4 .tile .cap{background:linear-gradient(transparent,rgba(6,10,19,.94));font-size:15px;padding:54px 16px 16px}
 .v4 .tile .cap b{font:600 22px/1 var(--display);color:var(--amber-2);letter-spacing:-.01em;margin-bottom:6px}

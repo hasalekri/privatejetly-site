@@ -1,25 +1,9 @@
-// JetMajlis home: live numbers, the video strip (muted until tapped) and latest explainers.
+// JetMajlis home: live numbers, the video strip (still frames only) and latest explainers.
 (() => {
   const ar = () => false;   // English only
   const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const PL = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
-
-  // Video strip: play only what is on screen; tap a tile for sound (one at a time).
-  const tiles = [...document.querySelectorAll('.tile')];
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const io = new IntersectionObserver(es => es.forEach(e => {
-    const v = e.target.querySelector('video');
-    if (e.isIntersecting && !reduce) { v.preload = 'auto'; v.play().catch(() => {}); } else if (!e.isIntersecting) v.pause();
-  }), { threshold: .35 });
-  tiles.forEach(t => {
-    io.observe(t);
-    t.addEventListener('click', () => {
-      const v = t.querySelector('video'), on = t.getAttribute('aria-pressed') !== 'true';
-      tiles.forEach(o => { o.setAttribute('aria-pressed', 'false'); o.querySelector('video').muted = true; });
-      if (on) { t.setAttribute('aria-pressed', 'true'); v.muted = false; v.currentTime = 0; v.play().catch(() => {}); }
-    });
-  });
 
   // Live numbers from our own accounts (updated hourly in the background).
   fetch('/api/stats').then(r => r.ok ? r.json() : null).then(s => {
