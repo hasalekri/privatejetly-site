@@ -1,0 +1,81 @@
+// Private flight logbook API (jetmajlis.com/logbook). Only the owner's key opens it; just its SHA-256 is kept here.
+// Uses its own two tables in OPS_DB: logbook_flights and logbook_live.
+const KEY_SHA256 = 'b0de84aad2f2850b173b4e0f4753b1debe9c730a8e8b1db9a4dc13ae5bc1b6f6';
+const json = (b, s = 200) => Response.json(b, { status: s, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+const DDL = [
+  `CREATE TABLE IF NOT EXISTS logbook_flights (id TEXT PRIMARY KEY, u INTEGER NOT NULL, del INTEGER NOT NULL DEFAULT 0, start TEXT, meta TEXT, track64 TEXT)`,
+  `CREATE TABLE IF NOT EXISTS logbook_live (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, data TEXT)`,
+];
+
+async function allowed(request) {
+  const key = request.headers.get('x-key') || '';
+  if (key.length < 20 || key.length > 100) return false;
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+  let diff = 0;
+  for (let i = 0; i < 32; i++) diff |= h[i] ^ parseInt(KEY_SHA256.slice(i * 2, i * 2 + 2), 16);
+  return diff === 0;
+}
+
+async function handle({ request, env, params }) {
+  if (!(await allowed(request))) return json({ error: 'key' }, 401);
+  const db = env.OPS_DB, m = request.method, path = (params.path || []).join('/');
+  if (!db) return json({ error: 'unavailable' }, 503);
+  if (m !== 'GET' && request.headers.get('x-app') !== '1') return json({ error: 'bad request' }, 400);
+  let body = null;
+  if (m === 'PUT' || m === 'PATCH') {
+    const t = await request.text();
+    if (t.length > 1900000) return json({ error: 'too long' }, 413);
+    try { body = JSON.parse(t); } catch { return json({ error: 'bad request' }, 400); }
+    if (!body || typeof body !== 'object') return json({ error: 'bad request' }, 400);
+  }
+
+  if (path === 'index' && m === 'GET') return json((await db.prepare('SELECT id, u, del FROM logbook_flights').all()).results);
+  if (path === 'flights' && m === 'GET') return json((await db.prepare('SELECT meta FROM logbook_flights WHERE del = 0 ORDER BY start DESC').all()).results.map(r => JSON.parse(r.meta)));
+  if (path === 'state' && m === 'GET') {
+    const r = await db.prepare('SELECT at, data FROM logbook_live WHERE id = 1').first();
+    const off = { connected: false, sim: '', recording: false, live: null, trail: [] };
+    if (!r) return json(off);
+    const d = JSON.parse(r.data), age = Date.now() - r.at;
+    return json(d.recording && age < 45000 ? d : off);   // a silent PC counts as offline
+  }
+  if (path === 'live' && m === 'PUT') {
+    await db.prepare('INSERT INTO logbook_live (id, at, data) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, data = excluded.data').bind(Date.now(), JSON.stringify(body)).run();
+    return json({ ok: true });
+  }
+
+  const id = path.match(/^flights\/(\w{1,40})$/)?.[1];
+  if (!id) return json({ error: 'not found' }, 404);
+  if (m === 'PUT') {
+    if (!Number.isFinite(body.u) || !body.meta || body.meta.id !== id || (body.track64 !== undefined && typeof body.track64 !== 'string')) return json({ error: 'bad request' }, 400);
+    const meta = JSON.stringify(body.meta), start = String(body.meta.start || '');
+    if (body.track64) await db.prepare('INSERT INTO logbook_flights (id, u, del, start, meta, track64) VALUES (?, ?, 0, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET u = excluded.u, del = 0, start = excluded.start, meta = excluded.meta, track64 = excluded.track64').bind(id, body.u, start, meta, body.track64).run();
+    else await db.prepare('UPDATE logbook_flights SET u = ?, start = ?, meta = ? WHERE id = ? AND del = 0').bind(body.u, start, meta, id).run();
+    return json({ ok: true });
+  }
+  if (m === 'DELETE') {
+    await db.prepare('UPDATE logbook_flights SET del = 1, u = ?, meta = NULL, track64 = NULL WHERE id = ?').bind(Date.now(), id).run();
+    return json({ ok: true });
+  }
+  const row = await db.prepare('SELECT meta, track64 FROM logbook_flights WHERE id = ? AND del = 0').bind(id).first();
+  if (!row) return json({ error: 'not found' }, 404);
+  const meta = JSON.parse(row.meta);
+  if (m === 'GET') return json({ ...meta, track64: row.track64 });
+  if (m === 'PATCH') {
+    if (typeof body.name === 'string') meta.name = body.name.slice(0, 80);
+    if (typeof body.notes === 'string') meta.notes = body.notes.slice(0, 8000);
+    const u = Date.now(); meta.u = u;
+    await db.prepare('UPDATE logbook_flights SET meta = ?, u = ? WHERE id = ? AND del = 0').bind(JSON.stringify(meta), u, id).run();
+    return json(meta);
+  }
+  return json({ error: 'bad request' }, 400);
+}
+
+export async function onRequest(ctx) {
+  try { return await handle(ctx); } catch (e) {
+    if (!/no such table/i.test(String(e?.message))) return json({ error: 'server' }, 500);
+  }
+  try {
+    for (const q of DDL) await ctx.env.OPS_DB.prepare(q).run();
+    return ctx.request.bodyUsed ? json({ error: 'try again' }, 503) : await handle(ctx);
+  } catch { return json({ error: 'server' }, 500); }
+}

@@ -1,0 +1,7 @@
+Flight Logbook uses: Node.js (MIT), node-simconnect (LGPL-3.0, github.com/EvenAR/node-simconnect),
+Leaflet (BSD-2), qrcode (MIT), topojson-client (ISC), Geist font (OFL), airport data from OurAirports (public domain),
+map outlines and place names from Natural Earth (public domain), night lights from NASA. Satellite pictures come from Esri.
+Waypoints: US region from FAA data via @squawk/fix-data (MIT); elsewhere from github.com/mcantsin/x-plane-navdata
+(data cycle 2012.08, GPL v3, gnu.org/licenses/gpl-3.0), reduced to names and positions in waypoints.json.
+Control areas: VATSIM vatspy-data-project (CC BY-SA 4.0), simplified. For flight simulation only.
+GPL v3 text: https://www.gnu.org/licenses/gpl-3.0.txt
