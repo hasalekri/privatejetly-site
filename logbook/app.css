@@ -65,3 +65,4 @@ summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
 .colw svg{display:block;width:100%;margin-top:10px;overflow:visible}.colw text{font-size:11px;fill:#a2aec4}.colw p{font-size:15px;margin:8px 0 0}.colw .src{font-size:13px;color:var(--dim)}.tk{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--dim);margin-top:8px}.tk i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
 .nr{list-style:none;margin:0;padding:0}.nr li{display:flex;gap:12px;padding:7px 0}.nr i{flex:none;width:12px;height:12px;border-radius:50%;margin-top:6px}.nr b{display:block;font-weight:600}.nr em{font-style:normal;color:var(--dim);font-size:15px}
 dialog{max-height:calc(100dvh - 48px);overflow:auto}#dlg .wxp{font-size:16px}
+.go{margin-top:26px}.go h2{margin:0 0 2px;font-size:22px;letter-spacing:-.02em}.go p{margin:0 0 6px}.leaflet-tooltip.rend{font-size:17px}
