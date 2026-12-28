@@ -16,9 +16,28 @@ async function allowed(request) {
   return diff === 0;
 }
 
-async function handle({ request, env, params }) {
+// Live weather: these four public feeds only, kept 4 minutes at the edge and passed through unchanged.
+const WX = {
+  sigmet: 'https://aviationweather.gov/api/data/isigmet?format=json',
+  ussigmet: 'https://aviationweather.gov/api/data/airsigmet?format=json',
+  cells: 'https://mesonet.agron.iastate.edu/geojson/nexrad_attr.geojson',
+  radar: 'https://api.rainviewer.com/public/weather-maps.json',
+};
+async function weather(name, ctx) {
+  const id = new Request('https://jetmajlis.com/__logbook-wx/' + name), hit = await caches.default.match(id);
+  if (hit) return new Response(hit.body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  const r = await fetch(WX[name], { headers: { 'User-Agent': 'FlightLogbook/1.0 (personal flight simulator logbook; contact@jetmajlis.com)' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+  if (!r || !r.ok) return json({ error: 'weather', status: r ? r.status : 0 }, 502);
+  const [a, b] = r.status === 204 || !r.body ? ['[]', '[]'] : r.body.tee();
+  ctx.waitUntil(caches.default.put(id, new Response(b, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=240' } })));
+  return new Response(a, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
+async function handle(ctx) {
+  const { request, env, params } = ctx;
   if (!(await allowed(request))) return json({ error: 'key' }, 401);
   const db = env.OPS_DB, m = request.method, path = (params.path || []).join('/');
+  if (m === 'GET' && path.startsWith('wx/')) return Object.hasOwn(WX, path.slice(3)) ? weather(path.slice(3), ctx) : json({ error: 'not found' }, 404);
   if (!db) return json({ error: 'unavailable' }, 503);
   if (m !== 'GET' && request.headers.get('x-app') !== '1') return json({ error: 'bad request' }, 400);
   let body = null;
