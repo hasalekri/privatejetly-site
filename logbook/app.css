@@ -55,3 +55,4 @@ nav{top:auto;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-are
 @media(min-width:761px) and (max-height:700px){#chart{height:72px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
+.ac{display:grid;place-items:center;cursor:pointer}.ac:focus-visible{outline:2px solid var(--light);border-radius:50%}#wf{margin-top:22px}
