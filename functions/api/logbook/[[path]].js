@@ -16,10 +16,11 @@ async function allowed(request) {
   return diff === 0;
 }
 
-// Live weather: these four public feeds only, kept 4 minutes at the edge and passed through unchanged.
+// Live weather: these five public feeds only, kept 4 minutes at the edge and passed through unchanged.
 const WX = {
   sigmet: 'https://aviationweather.gov/api/data/isigmet?format=json',
   ussigmet: 'https://aviationweather.gov/api/data/airsigmet?format=json',
+  gairmet: 'https://aviationweather.gov/api/data/gairmet?format=json',
   cells: 'https://mesonet.agron.iastate.edu/geojson/nexrad_attr.geojson',
   radar: 'https://api.rainviewer.com/public/weather-maps.json',
 };
