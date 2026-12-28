@@ -33,10 +33,11 @@ async function handle({ request, env, params }) {
   if (path === 'flights' && m === 'GET') return json((await db.prepare('SELECT meta FROM logbook_flights WHERE del = 0 ORDER BY start DESC').all()).results.map(r => JSON.parse(r.meta)));
   if (path === 'state' && m === 'GET') {
     const r = await db.prepare('SELECT at, data FROM logbook_live WHERE id = 1').first();
-    const off = { connected: false, sim: '', recording: false, live: null, trail: [] };
+    const off = { pc: false, connected: false, sim: '', recording: false, live: null, trail: [] };
     if (!r) return json(off);
     const d = JSON.parse(r.data), age = Date.now() - r.at;
-    return json(d.recording && age < 45000 ? d : off);   // a silent PC counts as offline
+    if (age > 150000) return json(off);   // a silent PC counts as offline
+    return json(age < 45000 ? { ...d, pc: true } : { ...off, pc: true });
   }
   if (path === 'live' && m === 'PUT') {
     await db.prepare('INSERT INTO logbook_live (id, at, data) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, data = excluded.data').bind(Date.now(), JSON.stringify(body)).run();
