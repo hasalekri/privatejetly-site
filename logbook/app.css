@@ -68,4 +68,4 @@ dialog{max-height:calc(100dvh - 48px);overflow:auto}#dlg .wxp{font-size:16px}
 .go{margin-top:20px}.go h2{margin:0 0 2px;font-size:22px;letter-spacing:-.02em}.go p{margin:0 0 6px}.leaflet-tooltip.rend{font-size:17px}
 .tl{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0 12px}.tl span{display:block;font-size:14px;color:var(--dim)}.tl b{font-size:30px;line-height:1.1;font-weight:600;letter-spacing:-.035em}.pg{height:6px;border-radius:3px;background:#ffffff1f;margin-bottom:10px;overflow:hidden}.pg i{display:block;height:100%;border-radius:3px;background:#7df0c8}.wp{list-style:none;margin:10px 0 0;padding:0}.wp li{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.wp b{font-weight:500}.wp span{color:var(--dim)}
 
-.rf{margin-top:18px}.rf label{display:block;font-weight:500;margin-bottom:8px}.rf p{margin:8px 0 12px}.rb{display:flex;gap:8px;margin-top:14px}
+.rf{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.rf label{width:100%;font-size:20px;font-weight:600;letter-spacing:-.01em}.rf input{flex:1;min-width:0}.rf p{width:100%;margin:0;font-size:14px}.rb{display:flex;gap:8px;margin-top:14px}
