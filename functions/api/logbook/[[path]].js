@@ -64,7 +64,7 @@ async function handle(ctx) {
   if (path === 'route' && m === 'PUT') {
     const ok = Array.isArray(body.pts) && body.pts.length <= 120 && body.pts.every(p => Array.isArray(p) && typeof p[0] === 'string' && Math.abs(p[1]) <= 90 && Math.abs(p[2]) <= 180);
     if (!ok) return json({ error: 'bad request' }, 400);
-    const data = { text: String(body.text || '').slice(0, 900), d: +body.d || 0, pts: body.pts.map(p => [p[0].slice(0, 8), +p[1], +p[2], p[3] ? 1 : 0, String(p[4] || '').slice(0, 80)]) };
+    const data = { text: String(body.text || '').slice(0, 900), d: +body.d || 0, auto: !!body.auto, cruise: Math.round(+body.cruise) || 0, min: Math.round(+body.min) || 0, high: !!body.high, kt: +body.kt || 0, pts: body.pts.map(p => [p[0].slice(0, 8), +p[1], +p[2], p[3] ? 1 : 0, String(p[4] || '').slice(0, 80), String(p[5] || '').slice(0, 8)]) };
     await db.prepare('INSERT INTO logbook_live (id, at, data) VALUES (2, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, data = excluded.data').bind(Date.now(), JSON.stringify(data)).run();
     return json({ ok: true });
   }
