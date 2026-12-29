@@ -34,11 +34,40 @@ async function weather(name, ctx) {
   return new Response(a, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
+// Wind report for one airport (or the nearest station), plus the recorded broadcast where US airports publish one. Kept 4 minutes.
+async function dest(code, q, ctx) {
+  const id = new Request('https://jetmajlis.com/__logbook-dest/' + code), hit = await caches.default.match(id);
+  if (hit) return new Response(hit.body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  const get = async u => {
+    const r = await fetch(u, { headers: { 'User-Agent': 'FlightLogbook/1.0 (personal flight simulator logbook; contact@jetmajlis.com)' }, signal: AbortSignal.timeout(9000) });
+    if (r.status === 204) return [];
+    if (!r.ok) throw new Error('weather');
+    const t = await r.text();
+    return t ? JSON.parse(t) : [];
+  };
+  const M = 'https://aviationweather.gov/api/data/metar?format=json&hours=3&', lat = +q.get('lat'), lon = +q.get('lon');
+  const newest = a => (Array.isArray(a) ? a : []).filter(x => x && x.wspd != null).sort((x, y) => y.obsTime - x.obsTime);
+  const us = /^[KP][A-Z]{3}$/.test(code);
+  const [own, atis] = await Promise.all([/^[A-Z]{4}$/.test(code) ? get(M + 'ids=' + code).then(newest).catch(() => null) : [], us ? get('https://atis.info/api/' + code).catch(() => null) : null]);
+  if (own === null) return json({ error: 'weather' }, 502);
+  let metar = own[0] || null;
+  if (!metar && Math.abs(lat) <= 88 && Math.abs(lon) <= 179) {
+    const near = await get(M + 'bbox=' + [lat - 0.7, lon - 0.8, lat + 0.7, lon + 0.8].map(v => v.toFixed(2)).join(',')).then(newest).catch(() => null);
+    if (near === null) return json({ error: 'weather' }, 502);
+    const seen = new Set(), k = Math.cos(lat * Math.PI / 180), d = x => Math.hypot(x.lat - lat, (x.lon - lon) * k);
+    metar = near.filter(x => !seen.has(x.icaoId) && seen.add(x.icaoId)).sort((x, y) => d(x) - d(y))[0] || null;
+  }
+  const out = JSON.stringify({ metar, atis: Array.isArray(atis) ? atis.slice(0, 3).map(a => ({ type: String(a.type), code: String(a.code || '').slice(0, 2), time: String(a.time || '').slice(0, 5), datis: String(a.datis || '').slice(0, 2500) })) : null });
+  ctx.waitUntil(caches.default.put(id, new Response(out, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=240' } })));
+  return new Response(out, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
 async function handle(ctx) {
   const { request, env, params } = ctx;
   if (!(await allowed(request))) return json({ error: 'key' }, 401);
   const db = env.OPS_DB, m = request.method, path = (params.path || []).join('/');
   if (m === 'GET' && path.startsWith('wx/')) return Object.hasOwn(WX, path.slice(3)) ? weather(path.slice(3), ctx) : json({ error: 'not found' }, 404);
+  if (m === 'GET' && /^dest\/[A-Z0-9]{2,5}$/.test(path)) return dest(path.slice(5), new URL(request.url).searchParams, ctx);
   if (!db) return json({ error: 'unavailable' }, 503);
   if (m !== 'GET' && request.headers.get('x-app') !== '1') return json({ error: 'bad request' }, 400);
   let body = null;
