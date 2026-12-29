@@ -52,12 +52,21 @@ async function handle(ctx) {
   if (path === 'index' && m === 'GET') return json((await db.prepare('SELECT id, u, del FROM logbook_flights').all()).results);
   if (path === 'flights' && m === 'GET') return json((await db.prepare('SELECT meta FROM logbook_flights WHERE del = 0 ORDER BY start DESC').all()).results.map(r => JSON.parse(r.meta)));
   if (path === 'state' && m === 'GET') {
-    const r = await db.prepare('SELECT at, data FROM logbook_live WHERE id = 1').first();
-    const off = { pc: false, connected: false, sim: '', recording: false, live: null, trail: [] };
+    const rows = (await db.prepare('SELECT id, at, data FROM logbook_live WHERE id IN (1, 2)').all()).results;
+    const r = rows.find(x => x.id === 1), t = rows.find(x => x.id === 2);
+    const my = t && Date.now() - t.at < 64800000 ? JSON.parse(t.data) : null;   // a typed route lasts 18 hours
+    const off = { my, pc: false, connected: false, sim: '', recording: false, live: null, trail: [] };
     if (!r) return json(off);
     const d = JSON.parse(r.data), age = Date.now() - r.at;
     if (age > 150000) return json(off);   // a silent PC counts as offline
-    return json(age < 45000 ? { ...d, pc: true } : { ...off, pc: true });
+    return json(age < 45000 ? { ...d, my, pc: true } : { ...off, pc: true });
+  }
+  if (path === 'route' && m === 'PUT') {
+    const ok = Array.isArray(body.pts) && body.pts.length <= 120 && body.pts.every(p => Array.isArray(p) && typeof p[0] === 'string' && Math.abs(p[1]) <= 90 && Math.abs(p[2]) <= 180);
+    if (!ok) return json({ error: 'bad request' }, 400);
+    const data = { text: String(body.text || '').slice(0, 900), d: +body.d || 0, pts: body.pts.map(p => [p[0].slice(0, 8), +p[1], +p[2], p[3] ? 1 : 0, String(p[4] || '').slice(0, 80)]) };
+    await db.prepare('INSERT INTO logbook_live (id, at, data) VALUES (2, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, data = excluded.data').bind(Date.now(), JSON.stringify(data)).run();
+    return json({ ok: true });
   }
   if (path === 'live' && m === 'PUT') {
     await db.prepare('INSERT INTO logbook_live (id, at, data) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, data = excluded.data').bind(Date.now(), JSON.stringify(body)).run();
