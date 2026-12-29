@@ -19,3 +19,11 @@
 /logbook/app.css
   ! Cache-Control
   Cache-Control: no-cache
+
+/logbook/stream.js
+  ! Cache-Control
+  Cache-Control: no-cache
+
+/logbook/stream.css
+  ! Cache-Control
+  Cache-Control: no-cache

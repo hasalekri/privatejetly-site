@@ -1,0 +1,25 @@
+*{box-sizing:border-box}html,body{margin:0;background:transparent;overflow:hidden}
+#s{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0;color:#f4f7fc;font:500 36px/1.3 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden;--sun:#ffc37d;--navy:#0a1222;--dim:#a9b5cb}
+#s.demo{background:#0a1222}
+.hd{position:absolute;inset:0 0 auto 0;height:400px;background:var(--navy)}
+.hd h1{position:absolute;left:44px;right:44px;top:216px;margin:0;font-size:58px;line-height:1;font-weight:600;letter-spacing:-.03em;white-space:nowrap}.hd h1 span{color:var(--dim);font-weight:400}
+.pr{position:absolute;left:44px;right:44px;top:306px;height:8px;border-radius:4px;background:#ffffff24}.pr i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--sun);width:0}
+.pr svg{position:absolute;top:-24px;width:56px;height:56px;margin-left:-28px;transform:rotate(90deg)}
+.pl{position:absolute;left:44px;right:44px;top:338px;display:flex;justify-content:space-between;font-size:32px;color:var(--dim)}.pl b{color:#f4f7fc;font-weight:600}
+.gm{position:absolute;left:0;right:0;top:400px;height:810px}
+.demo .gm{background:linear-gradient(#5f8fc4 0,#b9d2e6 44%,#5f7a62 45%,#40553f 58%,#161b24 59%)}.demo .gm:after{content:"Your cockpit shows here";position:absolute;inset:auto 0 270px;text-align:center;color:#ffffff90;font-size:34px}
+.tag{position:absolute;top:24px;padding:8px 20px;border-radius:26px;background:#0a1222c9;font-size:30px;font-weight:500}.tag.l{left:28px}.tag.r{right:28px;font-weight:600}
+.cp{position:absolute;left:28px;right:28px;bottom:26px;padding:24px 30px;border-radius:26px;background:#0a1222e0;font-size:41px;line-height:1.24;font-weight:500;letter-spacing:-.01em;text-wrap:pretty;transition:opacity .5s,transform .5s}.cp.out{opacity:0;transform:translateY(16px)}
+.nm{position:absolute;left:0;right:0;top:1210px;height:128px;background:var(--navy);display:grid;grid-template-columns:repeat(3,1fr);padding:16px 44px 0;z-index:3}.nm span{display:block;font-size:28px;color:var(--dim);line-height:1.1}.nm b{display:block;font-size:58px;line-height:1.1;font-weight:600;letter-spacing:-.035em;white-space:nowrap}.nm small{font-size:32px;font-weight:500;letter-spacing:0;color:var(--dim)}
+#m{position:absolute;left:0;right:0;top:1338px;height:582px;background:#0a1222;z-index:1}
+#m .leaflet-tile-pane{filter:brightness(.62) saturate(.8) contrast(1.05)}#m .leaflet-control-attribution{background:#0a122299;color:#cbd5e6;font-size:15px}
+#m .nmz{background:none;border:0;box-shadow:none;color:#fff;font:600 30px Geist,sans-serif;text-shadow:0 0 8px #0a1222,0 0 3px #0a1222}#m .nmz:before{display:none}
+.td{position:absolute;left:28px;right:28px;bottom:26px;padding:34px 38px;border-radius:30px;background:#f4f7fc;color:#0a1222;display:grid;grid-template-columns:auto 1fr;gap:0 34px;align-items:center;transition:opacity .5s,transform .6s cubic-bezier(.2,.9,.3,1)}.td.out{opacity:0;transform:translateY(60px)}
+.td b{font-size:150px;line-height:.9;font-weight:600;letter-spacing:-.05em}.td b small{display:block;font-size:30px;letter-spacing:0;font-weight:500;margin-top:14px;line-height:1}.td strong{display:block;font-size:54px;line-height:1.05;font-weight:600;letter-spacing:-.03em;text-wrap:balance}.td em{display:block;font-style:normal;font-size:33px;margin-top:10px;color:#3d4a63}
+/* start and end cards use the whole screen, with everything important above the chat */
+.full .hd,.full .gm,.full .nm{display:none}.full #m{top:0;height:1920px}
+.cd{position:absolute;left:0;right:0;top:0;height:1360px;padding:236px 56px 0;z-index:2;background:linear-gradient(#0a1222 0,#0a1222e8 62%,#0a122200)}
+.cd p.k{margin:0 0 26px;font-size:40px;font-weight:500;color:var(--sun)}.cd h2{margin:0;font-size:124px;line-height:.98;font-weight:600;letter-spacing:-.045em;text-wrap:balance}.cd h2 span{color:var(--dim);font-weight:400}
+.cd dl{display:grid;grid-template-columns:1fr 1fr;gap:34px 30px;margin:58px 0 0}.cd dt{font-size:32px;color:var(--dim)}.cd dd{margin:2px 0 0;font-size:50px;line-height:1.1;font-weight:600;letter-spacing:-.03em}
+.cd .ft{margin:52px 0 0;font-size:38px;color:#d6deed;max-width:900px;text-wrap:pretty}
+@media(prefers-reduced-motion:reduce){.cp,.td{transition:none}}
