@@ -5,3 +5,6 @@ Waypoints: US region from FAA data via @squawk/fix-data (MIT); elsewhere from gi
 (data cycle 2012.08, GPL v3, gnu.org/licenses/gpl-3.0), reduced to names and positions in waypoints.json.
 Control areas: VATSIM vatspy-data-project (CC BY-SA 4.0), simplified. For flight simulation only.
 GPL v3 text: https://www.gnu.org/licenses/gpl-3.0.txt
+
+
+Radio voices: Piper voice "libritts_r" (CC BY 4.0, LibriTTS-R, openslr.org/141), run with ONNX Runtime Web (MIT) and phonemizer.js (Apache-2.0), which contains eSpeak NG (GPL-3.0, github.com/espeak-ng/espeak-ng).
