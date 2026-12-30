@@ -27,3 +27,7 @@
 /logbook/stream.css
   ! Cache-Control
   Cache-Control: no-cache
+
+/logbook/atc
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), microphone=(self), camera=()

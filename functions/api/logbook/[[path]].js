@@ -97,6 +97,17 @@ async function handle(ctx) {
     await db.prepare('INSERT INTO logbook_live (id, at, data) VALUES (2, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, data = excluded.data').bind(Date.now(), JSON.stringify(data)).run();
     return json({ ok: true });
   }
+  // the last radio call, shown as subtitles on a stream
+  if (path === 'radio' && m === 'GET') {
+    const r = await db.prepare('SELECT at, data FROM logbook_live WHERE id = 3').first();
+    return json(r && Date.now() - r.at < 60000 ? JSON.parse(r.data) : { n: 0 });
+  }
+  if (path === 'radio' && m === 'PUT') {
+    const s = (v, n) => String(v ?? '').slice(0, n);
+    const data = { n: +body.n || 0, who: s(body.who, 40), role: s(body.role, 8), text: s(body.text, 400) };
+    await db.prepare('INSERT INTO logbook_live (id, at, data) VALUES (3, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, data = excluded.data').bind(Date.now(), JSON.stringify(data)).run();
+    return json({ ok: true });
+  }
   if (path === 'live' && m === 'PUT') {
     await db.prepare('INSERT INTO logbook_live (id, at, data) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, data = excluded.data').bind(Date.now(), JSON.stringify(body)).run();
     return json({ ok: true });
